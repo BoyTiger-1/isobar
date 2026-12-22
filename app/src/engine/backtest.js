@@ -55,13 +55,17 @@ export function volTarget({ r, rf, sigma, longVol, dates, start, end, opts = {},
   }
   const dSR = S.sharpe - B.sharpe;
   const pOneSided = diffs.filter((d) => d - dSR >= dSR).length / diffs.length;
-  const sk = skewKurt(exS);
-  const trials = [...trialSRs, sharpe(exS)]; // every configuration tried so far, including this one
-  const dsr = deflatedSharpe(sharpe(exS), n, sk.skew, sk.kurt, trials);
+  // Deflated Sharpe ratio of the IMPROVEMENT: the daily return difference strategy minus buy-and-hold.
+  // trialSRs holds the same statistic for every other configuration tried in the session.
+  const diff = exS.map((v, i) => v - exB[i]);
+  const irD = sharpe(diff);
+  const sk = skewKurt(diff);
+  const trials = [...trialSRs, irD];
+  const dsr = deflatedSharpe(irD, n, sk.skew, sk.kurt, trials);
   return {
     strategy: S, buyHold: B,
     sharpeDiff: { est: dSR, lo: quantile(diffs, 0.025), hi: quantile(diffs, 0.975), pOneSided },
-    perPeriodSR: sharpe(exS),
+    perPeriodSR: irD, // per-day Sharpe of the difference series (information ratio vs buy-and-hold)
     deflated: dsr,
     // Bonferroni adjustment of the bootstrap p-value for every configuration the user has tried
     pAdjusted: Math.min(1, pOneSided * trials.length),

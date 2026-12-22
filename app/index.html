@@ -33,7 +33,8 @@
     <section class="route" data-route="home" id="home"></section>
 
     <section class="route workspace" data-route="forecast report lab check" hidden>
-      <aside class="composer" aria-label="What to analyze">
+      <button class="composer-toggle" id="composer-toggle" aria-expanded="false" aria-controls="composer">Portfolio &amp; settings <span id="composer-sum"></span></button>
+      <aside class="composer" id="composer" aria-label="What to analyze">
         <div class="subject-switch" role="radiogroup" aria-label="Subject">
           <button role="radio" data-subject="mix">Build a mix</button>
           <button role="radio" data-subject="upload">My data</button>
@@ -104,10 +105,10 @@
         <section class="pane" data-pane="report" role="tabpanel" hidden>
           <div class="grid2">
             <div class="card">
-              <h3>Promised vs. delivered, at every confidence level</h3>
+              <h3>Promised vs. delivered, at every level</h3>
               <div class="legend" id="rel-legend"></div>
               <div id="rel" class="chart"></div>
-              <p class="note">On the diagonal means the range does what it says. Below it means the range is too narrow.</p>
+              <p class="note">Zero means the range does what it says. Below zero means it covered fewer months than promised: too narrow.</p>
             </div>
             <div class="card">
               <h3>Coverage in the months that matter</h3>

@@ -11,8 +11,8 @@ export async function renderHome(host) {
         <h1 class="display">The range you were shown<br />was <em>wrong more often</em><br />than it said.</h1>
         <p class="lede">Fact sheets, robo-advisers and retirement calculators describe risk with a bell curve and one long-run volatility number. Isobar replays 52 years of out-of-sample history to count how often those ranges missed, and when. Then it builds ranges that hold up, using volatility models, gradient-boosted trees and conformal prediction.</p>
         <div class="cta-row">
-          <a class="btn big" href="#/forecast?w=MKT:60,BOND10:40">Start with a 60/40 portfolio</a>
-          <a class="btn ghost big" href="#/import">Use my own fund's history</a>
+          <a class="btn lg" href="#/forecast?w=MKT:60,BOND10:40">Start with a 60/40 portfolio</a>
+          <a class="btn ghost lg" href="#/import">Use my own fund's history</a>
         </div>
         <p class="fine">Free. Runs entirely in your browser. Educational, not advice.</p>
       </div>

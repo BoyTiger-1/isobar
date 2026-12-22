@@ -89,20 +89,30 @@ export function fanChart(host, s, { from, to, refId, mainId, refName, mainName, 
   const stride = Math.max(1, Math.floor(idx.length / 900));
   const pi = idx.filter((_, k) => k % stride === 0);
   const xs = pi.map((i) => yearOf(s.dates[i]));
-  const vals = [];
-  for (const i of pi) for (const v of [s.lo[refId][i], s.hi[refId][i], s.lo[mainId][i], s.hi[mainId][i], s.R[i]]) if (Number.isFinite(v)) vals.push(v);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
+  // y-domain: all outcomes plus the 1st-99th percentile of band edges, so one extreme band day
+  // cannot flatten the chart; bands beyond it are clipped at the frame
+  const outs = [], edges = [];
+  for (const i of pi) {
+    if (Number.isFinite(s.R[i])) outs.push(s.R[i]);
+    for (const v of [s.lo[refId][i], s.hi[refId][i], s.lo[mainId][i], s.hi[mainId][i]]) if (Number.isFinite(v)) edges.push(v);
+  }
+  edges.sort((p, q) => p - q);
+  const q = (u) => edges[Math.min(edges.length - 1, Math.max(0, Math.floor(u * (edges.length - 1))))];
+  let lo = Math.min(q(0.01), ...outs), hi = Math.max(q(0.99), ...outs);
   const padv = (hi - lo) * 0.06; lo -= padv; hi += padv;
   const x = lin(xs[0], xs[xs.length - 1], f.m.l, f.w - f.m.r), y = lin(lo, hi, f.h - f.m.b, f.m.t);
   const span = xs[xs.length - 1] - xs[0];
   const xt = span > 12 ? niceTicks(xs[0], xs[xs.length - 1], 8).filter((v) => Number.isInteger(v)) : niceTicks(xs[0], xs[xs.length - 1], 6);
   axes(f.svg, x, y, f, { xTicks: xt, yTicks: niceTicks(lo, hi, 6), yFmt: (v) => spct(v, 0), xFmt: (v) => (span > 3 ? String(Math.floor(v)) : `${Math.floor(v)}·${String(Math.round((v % 1) * 12) + 1).padStart(2, '0')}`), zero: true });
-  el('path', { d: bandOf(xs, pi.map((i) => s.lo[refId][i]), pi.map((i) => s.hi[refId][i]), x, y), class: 'band-ref' }, f.svg);
-  el('path', { d: bandOf(xs, pi.map((i) => s.lo[mainId][i]), pi.map((i) => s.hi[mainId][i]), x, y), class: 'band-main' }, f.svg);
-  el('path', { d: pathOf(xs, pi.map((i) => s.lo[refId][i]), x, y), class: 'edge-ref' }, f.svg);
-  el('path', { d: pathOf(xs, pi.map((i) => s.hi[refId][i]), x, y), class: 'edge-ref' }, f.svg);
+  const cid = `clip${Math.random().toString(36).slice(2, 8)}`;
+  el('rect', { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih }, el('clipPath', { id: cid }, el('defs', {}, f.svg)));
+  const plot = el('g', { 'clip-path': `url(#${cid})` }, f.svg);
+  el('path', { d: bandOf(xs, pi.map((i) => s.lo[refId][i]), pi.map((i) => s.hi[refId][i]), x, y), class: 'band-ref' }, plot);
+  el('path', { d: bandOf(xs, pi.map((i) => s.lo[mainId][i]), pi.map((i) => s.hi[mainId][i]), x, y), class: 'band-main' }, plot);
+  el('path', { d: pathOf(xs, pi.map((i) => s.lo[refId][i]), x, y), class: 'edge-ref' }, plot);
+  el('path', { d: pathOf(xs, pi.map((i) => s.hi[refId][i]), x, y), class: 'edge-ref' }, plot);
   // non-overlapping outcomes
-  const pts = el('g', {}, f.svg);
+  const pts = el('g', {}, plot);
   const step = 21, first = idx[0];
   const dots = [];
   for (let i = first; i <= idx[idx.length - 1]; i += step) {
@@ -167,22 +177,25 @@ export function lineChart(host, dates, series, { h = 260, logY = false, yFmt = (
   hit.addEventListener('mouseleave', () => { cross.setAttribute('opacity', 0); hideTip(); });
 }
 
-/** Reliability diagram: nominal vs realized coverage. */
+/** Reliability: delivered minus promised coverage at each nominal level (0 = perfectly calibrated). */
 export function reliabilityChart(host, rows, series) {
-  const f = frame(host, { h: 300, m: { t: 16, r: 16, b: 40, l: 52 }, label: 'Promised versus delivered coverage' });
-  const x = lin(0.45, 1, f.m.l, f.w - f.m.r), y = lin(0.45, 1, f.h - f.m.b, f.m.t);
-  axes(f.svg, x, y, f, { xTicks: [0.5, 0.6, 0.7, 0.8, 0.9, 1], yTicks: [0.5, 0.6, 0.7, 0.8, 0.9, 1], yFmt: (v) => pct(v, 0), xFmt: (v) => pct(v, 0) });
+  const f = frame(host, { h: 300, m: { t: 16, r: 16, b: 40, l: 58 }, label: 'Delivered minus promised coverage' });
+  const gaps = rows.flatMap((r) => series.map((s) => r[s.id] - r.nominal));
+  const lo = Math.min(-0.04, ...gaps) - 0.01, hi = Math.max(0.02, ...gaps) + 0.01;
+  const xs = rows.map((r) => r.nominal);
+  const x = lin(0, xs.length - 1, f.m.l + 20, f.w - f.m.r - 20), y = lin(lo, hi, f.h - f.m.b, f.m.t);
+  const yt = niceTicks(lo, hi, 6);
+  axes(f.svg, (v) => x(v), y, f, { xTicks: [], yTicks: yt, yFmt: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))} pts`, zero: true });
+  xs.forEach((v, i) => { el('text', { x: x(i), y: f.h - f.m.b + 18, 'text-anchor': 'middle', class: 'axis' }, f.svg).textContent = pct(v, 0); });
   el('text', { x: f.m.l + f.iw / 2, y: f.h - 4, 'text-anchor': 'middle', class: 'axis-title' }, f.svg).textContent = 'promised coverage';
-  el('line', { x1: x(0.45), y1: y(0.45), x2: x(1), y2: y(1), class: 'diag' }, f.svg);
+  el('text', { x: f.m.l + 4, y: y(0) - 6, class: 'axis-title' }, f.svg).textContent = 'perfectly calibrated';
   for (const s of series) {
-    el('path', { d: pathOf(rows.map((r) => r.nominal), rows.map((r) => r[s.id]), x, y), class: `ln ${s.cls}` }, f.svg);
-    rows.forEach((r) => {
-      const c = el('circle', { cx: x(r.nominal), cy: y(r[s.id]), r: 4.5, class: `dot ${s.cls}` }, f.svg);
+    el('path', { d: pathOf(xs.map((_, i) => i), rows.map((r) => r[s.id] - r.nominal), x, y), class: `ln ${s.cls}` }, f.svg);
+    rows.forEach((r, i) => {
+      const c = el('circle', { cx: x(i), cy: y(r[s.id] - r.nominal), r: 4.5, class: `dot ${s.cls}` }, f.svg);
       c.addEventListener('mousemove', (evt) => showTip(`<b>${s.name}</b><div class="tip-row"><span>Promised</span><b>${pct(r.nominal, 0)}</b></div><div class="tip-row"><span>Delivered</span><b>${pct(r[s.id])}</b></div>`, evt));
       c.addEventListener('mouseleave', hideTip);
     });
-    const last = rows[rows.length - 1];
-    el('text', { x: x(last.nominal) - 8, y: y(last[s.id]) + (s.labelDy || 4), 'text-anchor': 'end', class: `dlabel ${s.cls}` }, f.svg).textContent = s.name;
   }
 }
 

@@ -79,7 +79,9 @@ export function buildIntervals({ R, sigma, rv252, longVol, longMean, start, alph
       set('rawConformal', rl, rh);
       const [ql, qh] = confQuantiles(sz, alpha / 2, alpha / 2);
       set('conformal', ql * sigma[t] * sc, qh * sigma[t] * sc);
-      const ae = Math.min(Math.max(at, 0.002), 0.5);
+      // the adaptive level is kept within [alpha/4, 0.5]: without a floor a run of misses can push it to ~0
+      // and the range to the most extreme score ever seen (fixed before evaluation; see README)
+      const ae = Math.min(Math.max(at, alpha / 4), 0.5);
       const [al, ah] = confQuantiles(sz, ae / 2, ae / 2);
       set('aci', al * sigma[t] * sc, ah * sigma[t] * sc);
     }

@@ -151,6 +151,7 @@ function buildComposer() {
   $('model').innerHTML = MODELS.map((m) => `<option value="${m.id}">${m.short}${m.id === 'ens' ? ' (default)' : ''}</option>`).join('');
   $('model').onchange = (e) => { state.model = e.target.value; schedule(0); };
   $('alpha').onchange = (e) => { state.alpha = +e.target.value; schedule(0); };
+  $('composer-toggle').onclick = () => { const c = $('composer'); c.classList.toggle('open'); $('composer-toggle').setAttribute('aria-expanded', c.classList.contains('open')); };
   $('save-btn').onclick = saveAnalysis;
   $('share-btn').onclick = shareLink;
   $('exp-csv').onclick = exportCSV; $('exp-json').onclick = exportJSON; $('exp-print').onclick = () => { document.querySelector('.export').open = false; printReport(); };
@@ -170,6 +171,7 @@ function syncComposer() {
   const ups = uploads.list();
   $('upload-list').innerHTML = ups.length ? ups.map((u) => `<button class="upl ${u.id === state.uploadId ? 'on' : ''}" data-u="${u.id}"><b>${esc(u.name)}</b><span>${fmtDate(u.dates[0])} – ${fmtDate(u.dates[u.dates.length - 1])}</span></button>`).join('') : '<p class="fine">No imported series yet.</p>';
   $('model').value = state.model; $('alpha').value = String(state.alpha);
+  $('composer-sum').textContent = `${subjectName()} · ${MODELS.find((m) => m.id === state.model).short}`;
 }
 
 let timer;
@@ -282,7 +284,7 @@ function renderReport() {
     { id: 'normalModel', name: 'Normal + forecast', cls: 's-3', labelDy: 14 },
     { id: 'aci', name: 'Isobar', cls: 's-main', labelDy: -6 },
   ];
-  $('rel-legend').innerHTML = relSeries.map((s) => `<span><i class="sw ${s.cls}"></i>${s.name}</span>`).join('') + '<span><i class="sw diag"></i>Perfect calibration</span>';
+  $('rel-legend').innerHTML = relSeries.map((s) => `<span><i class="sw ${s.cls}"></i>${s.name}</span>`).join('') + '';
   reliabilityChart($('rel'), r.reliability, relSeries);
 
   const segs = [['crisis', 'Named crises'], ['regime', 'Regimes'], ['decade', 'Decades']];
@@ -384,7 +386,7 @@ function renderLab() {
     <div><p class="eyebrow">Sharpe ratio, strategy minus buy-and-hold</p><p class="vbig">${d.est >= 0 ? '+' : '−'}${Math.abs(d.est).toFixed(2)}</p><p class="lab">95% bootstrap CI ${d.lo.toFixed(2)} to ${d.hi.toFixed(2)}</p></div>
     <div><p class="eyebrow">p-value, one test</p><p class="vbig">${pv(d.pOneSided)}</p><p class="lab">paired stationary bootstrap, 21-day blocks</p></div>
     <div><p class="eyebrow">p-value after your ${N} trial${N === 1 ? '' : 's'}</p><p class="vbig ${B.pAdjusted < 0.05 ? '' : 'muted'}">${pv(B.pAdjusted)}</p><p class="lab">Bonferroni across every setting tried</p></div>
-    <div><p class="eyebrow">Deflated Sharpe ratio</p><p class="vbig">${pct(B.deflated.dsr, 0)}</p><p class="lab">chance the Sharpe beats the best of ${B.deflated.trials} lucky trials (Bailey &amp; López de Prado 2014)</p></div>
+    <div><p class="eyebrow">Deflated Sharpe of the improvement</p><p class="vbig ${B.deflated.dsr > 0.95 ? '' : 'muted'}">${pct(B.deflated.dsr, 0)}</p><p class="lab">confidence the edge over buy-and-hold is real${B.deflated.trials > 1 ? `, after discounting for the best of ${B.deflated.trials} settings` : ''} (Bailey &amp; López de Prado 2014). Needs 95%.</p></div>
     <p class="verdict-line">After costs, the improvement over buy-and-hold <b>${verdict}</b>. Max drawdown ${pct(H.maxDD, 0)} → ${pct(S.maxDD, 0)}; return ${pct(H.cagr, 1)} → ${pct(S.cagr, 1)} a year.</p>`;
   const sr = B.series;
   const wealth = (xs) => { let w = 1; return xs.map((v) => (w *= 1 + v)); };

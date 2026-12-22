@@ -72,3 +72,53 @@ test('Conformal intervals reach nominal coverage on synthetic heteroskedastic da
   for (let t = 2000; t < N - H; t++) { n++; if (R[t] < intervals.conformal.lo[t] || R[t] > intervals.conformal.hi[t]) miss++; }
   close(1 - miss / n, 0.9, 0.02);
 });
+
+import { parseSeriesCSV } from '../src/engine/csv.js';
+import fs from 'node:fs';
+import { prepareMarket, customMarket, analyze } from '../src/engine/run.js';
+
+const yahooLike = () => {
+  const rows = ['Date,Open,High,Low,Close,Adj Close,Volume'];
+  let p = 50; const d0 = Date.UTC(2015, 0, 2);
+  for (let i = 0, k = 0; k < 1600; i++) {
+    const dt = new Date(d0 + i * 864e5); if (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) continue;
+    p *= 1 + 0.01 * Math.sin(i * 1.7); k++;
+    rows.push(`${dt.toISOString().slice(0, 10)},1,1,1,${(p * 0.98).toFixed(2)},${p.toFixed(4)},100`);
+  }
+  return rows.join('\n');
+};
+
+test('CSV: Yahoo-style export prefers Adj Close and computes returns', () => {
+  const s = parseSeriesCSV(yahooLike());
+  assert.equal(s.column, 'adj close'); assert.equal(s.kind, 'price');
+  assert.ok(s.returns.length === 1599 && s.years > 6);
+});
+
+test('CSV: percent returns, European dates and semicolons', () => {
+  const rows = ['Datum;Return'];
+  const d0 = Date.UTC(2010, 0, 4);
+  for (let i = 0, k = 0; k < 1300; i++) {
+    const dt = new Date(d0 + i * 864e5); if (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) continue; k++;
+    rows.push(`${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}/${dt.getUTCFullYear()};${(1.5 * Math.sin(i)).toFixed(2)}%`);
+  }
+  const s = parseSeriesCSV(rows.join('\n'));
+  assert.equal(s.kind, 'return'); close(Math.max(...s.returns), 0.015, 1e-9);
+  assert.equal(s.dates[0], 20100104);
+});
+
+test('CSV: rejects monthly data and short histories with readable errors', () => {
+  const monthly = ['Date,Close', ...Array.from({ length: 400 }, (_, i) => `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01,${100 + i}`)].join('\n');
+  assert.throws(() => parseSeriesCSV(monthly), /monthly/);
+  const short = ['Date,Close', ...Array.from({ length: 400 }, (_, i) => `2024-01-01,1`)].join('\n');
+  assert.throws(() => parseSeriesCSV(short), /usable rows|years/);
+});
+
+test('Uploaded series runs end to end on its own calendar', () => {
+  const dir = new URL('../public/', import.meta.url);
+  const m = prepareMarket(JSON.parse(fs.readFileSync(new URL('data/market.json', dir))));
+  const gbm = JSON.parse(fs.readFileSync(new URL('data/gbm.json', dir)));
+  const s = parseSeriesCSV(fs.readFileSync(new URL('samples/sample-fund-prices.csv', dir), 'utf8'));
+  const a = analyze(customMarket(m, { ...s, name: 'x' }), gbm, null, { bt: { boot: 50 } });
+  assert.equal(a.calendar.evalStart, 2007);
+  close(a.coverage.aci.all.coverage, 0.9, 0.03);
+});
