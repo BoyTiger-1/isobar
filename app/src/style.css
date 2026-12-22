@@ -370,3 +370,4 @@ tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--main); }
 
 .composer-toggle { display: none; width: 100%; justify-content: space-between; align-items: center; border: 1px solid var(--rule); background: var(--card); border-radius: var(--r); padding: 11px 14px; font-weight: 650; cursor: pointer; }
 .composer-toggle span { font: 12px var(--mono); color: var(--ink-2); font-weight: 400; }
+@media print { .card:has(#trials) { display: none !important; } }

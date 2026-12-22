@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Isobar logo">
+  <rect width="512" height="512" rx="112" fill="#1c1a16"/>
+  <g fill="none" stroke="#f3efe4" stroke-width="22" stroke-linecap="round">
+    <path d="M86 330c46-104 294-104 340 0"/>
+    <path d="M146 384c34-62 186-62 220 0"/>
+    <path d="M206 432c18-22 82-22 100 0"/>
+  </g>
+  <circle cx="256" cy="196" r="38" fill="#2f80e4"/>
+</svg>

@@ -80,7 +80,7 @@ function encodeParams() {
   else p.set('w', Object.entries(state.raw).filter(([, v]) => v > 0).map(([k, v]) => `${k}:${+v.toFixed(1)}`).join(','));
   if (state.model !== 'ens') p.set('m', state.model);
   if (state.alpha !== 0.1) p.set('a', state.alpha);
-  return p.toString();
+  return p.toString().replace(/%3A/g, ':').replace(/%2C/g, ',');
 }
 function applyParams(p) {
   if (p.get('u') && uploads.get(p.get('u'))) { state.subject = 'upload'; state.uploadId = p.get('u'); }

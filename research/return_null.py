@@ -61,4 +61,5 @@ out = {"auc": auc, "auc_ci95": [float(np.percentile(boots, 2.5)), float(np.perce
        "hit_rate": hit, "always_up_hit_rate": base, "n_months": int(ok.sum()), "portfolios": test_ports,
        "note": "Non-overlapping 21-day periods 1972-2026, walk-forward refits every 5 years, same features as v1 model."}
 (ROOT / "research" / "results" / "return_null.json").write_text(json.dumps(out, indent=1))
+(ROOT / "app" / "public" / "data" / "return_null.json").write_text(json.dumps(out))
 print(json.dumps(out, indent=1))

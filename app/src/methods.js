@@ -59,7 +59,7 @@ export function renderMethods(host) {
     <ul>
       <li><b>The past is the only teacher.</b> Coverage is measured on 1974–2026. A shock unlike anything in that window can break any range. October 19, 1987 (−17% in one day) is missed by every method.</li>
       <li><b>Calibrated on average, not every month.</b> A 90% range misses about one month in ten by design, and Isobar's misses still cluster somewhat in crises (about 85–89% coverage in recessions).</li>
-      <li><b>Wider ranges are the price.</b> The adaptive range is on average about a third wider than the textbook one; plain volatility-scaled conformal is sharper with slightly lower coverage.</li>
+      <li><b>Wider ranges are the price.</b> The adaptive range is on average about 30% wider than the textbook one; plain volatility-scaled conformal is sharper with slightly lower coverage.</li>
       <li><b>US data only.</b> Industry portfolios, not individual stocks, funds with fees, or other countries. Individual stocks have jump risk (earnings, bankruptcy) that these models do not see.</li>
       <li><b>Approximate bonds.</b> The 10-year Treasury series is constructed from yields, not a traded index.</li>
       <li><b>Daily rebalancing</b> of the mix is assumed and costless; only the decision lab charges costs.</li>
