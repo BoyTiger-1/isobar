@@ -36,7 +36,8 @@ code { font: 0.86em var(--mono); background: var(--rule-2); padding: 1px 5px; bo
 /* faint isobar contours behind everything */
 .isolines { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.55;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 1200 900' fill='none' stroke='%23d9d0bc' stroke-width='1'%3E%3Cpath d='M-50 620C180 520 330 700 560 610S900 380 1250 470'/%3E%3Cpath d='M-50 660C190 560 340 750 570 650S910 420 1250 515'/%3E%3Cpath d='M-50 705C200 605 350 800 580 695S920 465 1250 560'/%3E%3Cpath d='M-50 750C210 650 360 850 590 740S930 510 1250 605'/%3E%3Cpath d='M-50 120C150 200 360 60 560 150S960 300 1250 180'/%3E%3Cpath d='M-50 75C160 155 370 15 570 105S970 255 1250 135'/%3E%3Cellipse cx='930' cy='300' rx='120' ry='70'/%3E%3Cellipse cx='930' cy='300' rx='190' ry='115'/%3E%3Cellipse cx='930' cy='300' rx='265' ry='165'/%3E%3C/svg%3E");
-  background-size: 1200px 900px; }
+  background-repeat: no-repeat; background-size: cover; background-attachment: fixed; /* one sheet, so the contours never meet at a seam */
+}
 
 /* masthead */
 .mast { max-width: 1440px; margin: 0 auto; padding: 22px 32px 0; }

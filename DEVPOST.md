@@ -5,8 +5,8 @@
 **Tagline (≤200 chars):** The risk ranges investors are shown miss far more often than they claim, worst in crises. Isobar audits them on 52 years of history and builds calibrated ones with ML and conformal prediction.
 
 **Links**
-- Repository: (main session fills in: github.com/BoyTiger-1/isobar)
-- Live demo: (main session fills in: GitHub Pages URL)
+- Repository: https://github.com/BoyTiger-1/isobar
+- Live demo: https://boytiger-1.github.io/isobar/
 - Video: optional, not included
 
 ---
