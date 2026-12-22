@@ -1,0 +1,29 @@
+{
+ "auc": 0.5175095922759949,
+ "auc_ci95": [
+  0.4987691403834282,
+  0.5372698912485898
+ ],
+ "hit_rate": 0.5866261398176292,
+ "always_up_hit_rate": 0.6167173252279635,
+ "n_months": 3290,
+ "portfolios": [
+  {
+   "MKT": 1.0
+  },
+  {
+   "MKT": 0.6,
+   "BOND10": 0.4
+  },
+  {
+   "BusEq": 1.0
+  },
+  {
+   "Enrgy": 1.0
+  },
+  {
+   "BOND10": 1.0
+  }
+ ],
+ "note": "Non-overlapping 21-day periods 1972-2026, walk-forward refits every 5 years, same features as v1 model."
+}

@@ -1,0 +1,21 @@
+{
+  "name": "isobar",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5102 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5102 --strictPort",
+    "evaluate": "node scripts/evaluate.mjs",
+    "test": "node --test scripts/engine.test.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1"
+  }
+}

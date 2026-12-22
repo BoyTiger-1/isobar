@@ -1,0 +1,15 @@
+{
+  "files": {
+    "F-F_Research_Data_Factors_daily_CSV.zip": "22ddbe90cb8a14084074524f6c5c2b7d64f79ae31c7575143cefc0e68e0199fa",
+    "12_Industry_Portfolios_Daily_CSV.zip": "0c26ec29d943a559afe70205947e7053ab5d97687c808dea7da5fb0958c76d08",
+    "DGS10.csv": "aaf505975c8ba649ff8e11c4e59daf6b17fa67c28157502ed67732059925f3a8",
+    "DTB3.csv": "0ec5cabf2a64e6cbed496459b9428c0369aedf30608c95cbc44d38bc33b1bc23",
+    "USREC.csv": "30b9e2eab8edc85be57f44080107f65f21b48efc05cb74a81066f4efa8bf0b2c"
+  },
+  "panel": {
+    "start": 19620102,
+    "end": 20261030,
+    "n": 16317
+  },
+  "panel_sha256": "56115332077b58af2c9b847a1916cb2718e8dfbc6a35cd9998070116c12221ea"
+}
