@@ -16,8 +16,8 @@
   --good: #1b7a3c;
   --bad: #b8400e;
   --heat-0: #f1ebdd; --heat-1: #fbd9bf; --heat-2: #f7b98f; --heat-3: #f2955c; --heat-4: #e4702f; --heat-5: #c2531a; --heat-6: #8f3a0c;
-  --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-  --sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', 'Avenir Next', sans-serif;
+  --serif: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
+  --sans: 'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   --r: 10px;
   color-scheme: light;

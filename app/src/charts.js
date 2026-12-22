@@ -188,7 +188,7 @@ export function reliabilityChart(host, rows, series) {
   axes(f.svg, (v) => x(v), y, f, { xTicks: [], yTicks: yt, yFmt: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))} pts`, zero: true });
   xs.forEach((v, i) => { el('text', { x: x(i), y: f.h - f.m.b + 18, 'text-anchor': 'middle', class: 'axis' }, f.svg).textContent = pct(v, 0); });
   el('text', { x: f.m.l + f.iw / 2, y: f.h - 4, 'text-anchor': 'middle', class: 'axis-title' }, f.svg).textContent = 'promised coverage';
-  el('text', { x: f.m.l + 4, y: y(0) - 6, class: 'axis-title' }, f.svg).textContent = 'perfectly calibrated';
+  el('text', { x: f.w - f.m.r, y: y(0) - 14, 'text-anchor': 'end', class: 'axis-title' }, f.svg).textContent = 'perfectly calibrated';
   for (const s of series) {
     el('path', { d: pathOf(xs.map((_, i) => i), rows.map((r) => r[s.id] - r.nominal), x, y), class: `ln ${s.cls}` }, f.svg);
     rows.forEach((r, i) => {

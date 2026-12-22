@@ -1,9 +1,6 @@
-import '@fontsource/instrument-serif/400.css';
-import '@fontsource/instrument-serif/400-italic.css';
-import '@fontsource-variable/hanken-grotesk';
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource-variable/schibsted-grotesk';
 import './style.css';
+import './tool.css';
 import { MODELS } from './engine/models.js';
 import { METHODS } from './engine/intervals.js';
 import { PRESETS } from './engine/presets.js';

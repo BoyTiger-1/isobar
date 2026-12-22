@@ -29,11 +29,28 @@ for (let i = 0; i < 40; i++) {
 }
 
 const ports = [...PRESETS, ...randomPorts];
+// Home-page hero: one point per non-overlapping 21-day period, with the ranges promised beforehand
+const hero = {};
+function heroSeries(p, a) {
+  const s = a.series, pts = [];
+  const r4 = (v) => (Number.isFinite(v) ? +v.toFixed(4) : null);
+  for (let i = 0; i < s.dates.length; i += 21) {
+    if (!Number.isFinite(s.R[i])) continue;
+    pts.push([s.dates[i], r4(s.R[i]), r4(s.lo.textbook[i]), r4(s.hi.textbook[i]), r4(s.lo.aci[i]), r4(s.hi.aci[i])]);
+  }
+  const tb = a.coverage.textbook, ac = a.coverage.aci;
+  return {
+    name: p.name, points: pts,
+    stats: { textbook: { all: tb.all.coverage, recession: tb.recession.coverage }, aci: { all: ac.all.coverage, recession: ac.recession.coverage } },
+    worst: tb.worst,
+  };
+}
 const rows = [];
 const t0 = Date.now();
 for (const p of ports) {
   if (Object.keys(p.w).length === 1 && p.w.CASH) continue;
   const a = analyze(m, gbm, p.w, { model: 'ens', alpha: 0.1, bt: { boot: 300 } });
+  if (p.id === 'us100' || p.id === 's6040') hero[p.id] = heroSeries(p, a);
   rows.push({
     id: p.id, name: p.name, w: p.w, preset: !p.id.startsWith('rand'), period: a.period,
     forecast: a.forecast, forecastHoldout: a.forecastHoldout,
@@ -95,6 +112,7 @@ const summary = {
     meanTurnover: mean(bt.map((b) => b.turnoverPerYear)),
   },
 };
+fs.writeFileSync(new URL('hero.json', dir), JSON.stringify(hero));
 fs.writeFileSync(new URL('portfolios.json', outDir), JSON.stringify(rows, null, 1));
 fs.writeFileSync(new URL('summary.json', outDir), JSON.stringify(summary, null, 1));
 fs.writeFileSync(new URL('summary.json', dir), JSON.stringify({ summary, presets: rows.filter((r) => r.preset) }));
