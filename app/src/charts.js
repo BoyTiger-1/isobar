@@ -82,8 +82,8 @@ function bandOf(xs, lo, hi, x, y) {
  * Fan chart: two interval bands (reference = textbook, main = Isobar) and realized 21-day outcomes.
  * Outcomes are drawn on non-overlapping months so each dot is an independent check.
  */
-export function fanChart(host, s, { from, to, refId, mainId, refName, mainName, onHoverDate }) {
-  const f = frame(host, { h: 360, label: `21-day returns against ${refName} and ${mainName} ranges` });
+export function fanChart(host, s, { from, to, refId, mainId, refName, mainName, onHoverDate, h = 360, ahead, aheadFmt = spct }) {
+  const f = frame(host, { h, m: { t: 16, r: ahead ? 150 : 16, b: 30, l: 52 }, label: `21-day returns against ${refName} and ${mainName} ranges` });
   const idx = []; for (let i = 0; i < s.dates.length; i++) if (s.dates[i] >= from && s.dates[i] <= to) idx.push(i);
   if (!idx.length) return;
   const stride = Math.max(1, Math.floor(idx.length / 900));
@@ -99,6 +99,7 @@ export function fanChart(host, s, { from, to, refId, mainId, refName, mainName, 
   edges.sort((p, q) => p - q);
   const q = (u) => edges[Math.min(edges.length - 1, Math.max(0, Math.floor(u * (edges.length - 1))))];
   let lo = Math.min(q(0.01), ...outs), hi = Math.max(q(0.99), ...outs);
+  if (ahead) { lo = Math.min(lo, ahead.lo, ahead.tlo); hi = Math.max(hi, ahead.hi, ahead.thi); }
   const padv = (hi - lo) * 0.06; lo -= padv; hi += padv;
   const x = lin(xs[0], xs[xs.length - 1], f.m.l, f.w - f.m.r), y = lin(lo, hi, f.h - f.m.b, f.m.t);
   const span = xs[xs.length - 1] - xs[0];
@@ -108,7 +109,14 @@ export function fanChart(host, s, { from, to, refId, mainId, refName, mainName, 
   el('rect', { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih }, el('clipPath', { id: cid }, el('defs', {}, f.svg)));
   const plot = el('g', { 'clip-path': `url(#${cid})` }, f.svg);
   el('path', { d: bandOf(xs, pi.map((i) => s.lo[refId][i]), pi.map((i) => s.hi[refId][i]), x, y), class: 'band-ref' }, plot);
-  el('path', { d: bandOf(xs, pi.map((i) => s.lo[mainId][i]), pi.map((i) => s.hi[mainId][i]), x, y), class: 'band-main' }, plot);
+  const mainD = bandOf(xs, pi.map((i) => s.lo[mainId][i]), pi.map((i) => s.hi[mainId][i]), x, y);
+  el('path', { d: mainD, class: 'band-glow' }, plot);
+  el('path', { d: mainD, class: 'band-main' }, plot);
+  for (const k of ['lo', 'hi']) {
+    const d = pathOf(xs, pi.map((i) => s[k][mainId][i]), x, y);
+    el('path', { d, class: 'edge-glow' }, plot);
+    el('path', { d, class: 'edge-main' }, plot);
+  }
   el('path', { d: pathOf(xs, pi.map((i) => s.lo[refId][i]), x, y), class: 'edge-ref' }, plot);
   el('path', { d: pathOf(xs, pi.map((i) => s.hi[refId][i]), x, y), class: 'edge-ref' }, plot);
   // non-overlapping outcomes
@@ -121,11 +129,23 @@ export function fanChart(host, s, { from, to, refId, mainId, refName, mainName, 
     const rMiss = R < s.lo[refId][i] || R > s.hi[refId][i];
     const cx = x(yearOf(s.dates[i])), cy = y(R);
     if (rMiss || mMiss) {
+      if (mMiss) el('circle', { cx, cy, r: 9, class: 'halo' }, pts);
       const g = el('g', { class: mMiss ? 'miss miss-both' : 'miss miss-ref' }, pts);
       const k = 3.6;
       el('path', { d: `M${cx - k},${cy - k}L${cx + k},${cy + k}M${cx - k},${cy + k}L${cx + k},${cy - k}` }, g);
     } else el('circle', { cx, cy, r: 2.2, class: 'hit' }, pts);
     dots.push(i);
+  }
+  if (ahead) {
+    // the range for the next 21 trading days, drawn past the last date
+    const ax = f.w - f.m.r + 46, g = el('g', { class: 'ahead' }, f.svg);
+    el('line', { x1: f.w - f.m.r + 6, x2: f.w - f.m.r + 6, y1: f.m.t, y2: f.h - f.m.b, class: 'today' }, g);
+    el('rect', { x: ax - 12, width: 24, y: y(ahead.thi), height: y(ahead.tlo) - y(ahead.thi), class: 'ahead-ref' }, g);
+    el('rect', { x: ax - 7, width: 14, y: y(ahead.hi), height: y(ahead.lo) - y(ahead.hi), class: 'ahead-glow' }, g);
+    el('rect', { x: ax - 7, width: 14, y: y(ahead.hi), height: y(ahead.lo) - y(ahead.hi), class: 'ahead-main' }, g);
+    el('text', { x: ax + 20, y: y(ahead.hi) + 4, class: 'ahead-lab' }, g).textContent = aheadFmt(ahead.hi);
+    el('text', { x: ax + 20, y: y(ahead.lo) + 4, class: 'ahead-lab' }, g).textContent = aheadFmt(ahead.lo);
+    el('text', { x: ax, y: f.h - f.m.b + 18, 'text-anchor': 'middle', class: 'axis' }, g).textContent = 'next 21 days';
   }
   // hover crosshair
   const cross = el('line', { y1: f.m.t, y2: f.h - f.m.b, class: 'cross', opacity: 0 }, f.svg);
@@ -164,7 +184,11 @@ export function lineChart(host, dates, series, { h = 260, logY = false, yFmt = (
     else ticks = niceTicks(lo, hi, 5);
   }
   axes(f.svg, x, (v) => y(tr(v)), f, { xTicks: niceTicks(xs[0], xs[xs.length - 1], 8).filter(Number.isInteger), yTicks: ticks, yFmt, zero: !logY });
-  for (const s of series) el('path', { d: pathOf(xs, idx.map((i) => tr(s.ys[i])), x, y), class: `ln ${s.cls}` }, f.svg);
+  for (const s of series) {
+    const d = pathOf(xs, idx.map((i) => tr(s.ys[i])), x, y);
+    if (s.glow) el('path', { d, class: `ln ln-glow ${s.cls}` }, f.svg);
+    el('path', { d, class: `ln ${s.cls}` }, f.svg);
+  }
   const cross = el('line', { y1: f.m.t, y2: f.h - f.m.b, class: 'cross', opacity: 0 }, f.svg);
   const hit = el('rect', { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih, fill: 'transparent' }, f.svg);
   hit.addEventListener('mousemove', (evt) => {
@@ -200,25 +224,31 @@ export function reliabilityChart(host, rows, series) {
 }
 
 /** Horizontal coverage bars against a nominal line. rows: [{name, v, emph}] */
-export function coverageBars(host, rows, nominal, { label = '' } = {}) {
-  const rowH = 30;
-  const f = frame(host, { h: rows.length * rowH + 34, m: { t: 8, r: 56, b: 26, l: 190 }, label });
+export function coverageBars(host, rows, nominal, { label = '', rowH = 30, barH = 16 } = {}) {
+  // on narrow screens each row's label sits above its bar instead of beside it
+  const narrow = host.clientWidth < 520, lift = narrow ? 18 : 0;
+  if (narrow) rowH = barH + 8;
+  const ys = []; let acc = 0;
+  rows.forEach((r, k) => { if (narrow && r.name && k) acc += lift; ys.push(acc + k * rowH); });
+  const f = frame(host, { h: rows.length * rowH + acc + 34 + lift, m: { t: 8 + lift, r: 56, b: 26, l: narrow ? 4 : 190 }, label });
   const x = lin(0.2, 1, f.m.l, f.w - f.m.r);
   for (const v of [0.2, 0.4, 0.6, 0.8, 1]) {
     el('line', { x1: x(v), x2: x(v), y1: f.m.t, y2: f.h - f.m.b, class: 'grid' }, f.svg);
-    el('text', { x: x(v), y: f.h - 8, 'text-anchor': 'middle', class: 'axis' }, f.svg).textContent = pct(v, 0);
+    if (Math.abs(x(v) - x(nominal)) > 44) el('text', { x: x(v), y: f.h - 8, 'text-anchor': 'middle', class: 'axis' }, f.svg).textContent = pct(v, 0);
   }
   rows.forEach((r, k) => {
-    const yy = f.m.t + k * rowH + 6;
-    el('text', { x: f.m.l - 10, y: yy + 12, 'text-anchor': 'end', class: 'rowlab' }, f.svg).textContent = r.name;
+    const yy = f.m.t + ys[k] + 6;
+    if (narrow) el('text', { x: f.m.l, y: yy - 5, class: 'rowlab' }, f.svg).textContent = r.name;
+    else el('text', { x: f.m.l - 10, y: yy + barH / 2 + 4, 'text-anchor': 'end', class: 'rowlab' }, f.svg).textContent = r.name;
     if (!Number.isFinite(r.v)) return;
-    const bar = el('rect', { x: x(0.2), y: yy, width: Math.max(x(r.v) - x(0.2), 1), height: 16, rx: 3, class: `cbar ${r.cls || ''}` }, f.svg);
-    el('text', { x: x(r.v) + 6, y: yy + 12, class: 'val' }, f.svg).textContent = pct(r.v, 0);
+    const bar = el('rect', { x: x(0.2), y: yy, width: Math.max(x(Math.max(0.2, r.v)) - x(0.2), 1), height: barH, class: `cbar ${r.cls || ''}` }, f.svg);
+    // value sits in its own gutter right of the 100% line, so it never meets the promise line
+    el('text', { x: f.w - 4, y: yy + barH / 2 + 4, 'text-anchor': 'end', class: `val ${r.v < nominal - 0.05 ? 'val-low' : ''}` }, f.svg).textContent = pct(r.v, 0);
     bar.addEventListener('mousemove', (evt) => showTip(`<b>${r.name}</b><div class="tip-row"><span>Delivered</span><b>${pct(r.v, 1)}</b></div><div class="tip-row"><span>Promised</span><b>${pct(nominal, 0)}</b></div>${r.n ? `<div class="tip-sub">${r.n.toLocaleString()} daily forecasts</div>` : ''}`, evt));
     bar.addEventListener('mouseleave', hideTip);
   });
-  el('line', { x1: x(nominal), x2: x(nominal), y1: f.m.t - 4, y2: f.h - f.m.b, class: 'nominal' }, f.svg);
-  
+ el('line', { x1: x(nominal), x2: x(nominal), y1: f.m.t - 4, y2: f.h - f.m.b, class: 'nominal' }, f.svg);
+  el('text', { x: x(nominal), y: f.h - 8, 'text-anchor': 'middle', class: 'axis nominal-lab' }, f.svg).textContent = `promised ${pct(nominal, 0)}`;
 }
 
 /** Per-year miss-rate strip for two methods (heat cells). */
@@ -247,8 +277,8 @@ export function missStrip(host, s, ids, names, from = 19740101) {
 }
 
 /** Dots for each non-overlapping period's return against a fixed range. */
-export function outcomeChart(host, outcomes, lo, hi) {
-  const f = frame(host, { h: 260, label: 'Each period against the fixed range' });
+export function outcomeChart(host, outcomes, lo, hi, { h = 260 } = {}) {
+  const f = frame(host, { h, label: 'Each period against the fixed range' });
   const xs = outcomes.map((o) => yearOf(o.d)), ys = outcomes.map((o) => o.R);
   let a = Math.min(lo, ...ys), b = Math.max(hi, ...ys); const p = (b - a) * 0.06; a -= p; b += p;
   const x = lin(xs[0], xs[xs.length - 1], f.m.l, f.w - f.m.r), y = lin(a, b, f.h - f.m.b, f.m.t);
@@ -258,7 +288,7 @@ export function outcomeChart(host, outcomes, lo, hi) {
   outcomes.forEach((o, i) => {
     const cx = x(xs[i]), cy = y(o.R);
     let mark;
-    if (o.miss) { const k = 3.6; mark = el('path', { d: `M${cx - k},${cy - k}L${cx + k},${cy + k}M${cx - k},${cy + k}L${cx + k},${cy - k}`, class: 'miss-both' }, f.svg); }
+    if (o.miss) { el('circle', { cx, cy, r: 9, class: 'halo' }, f.svg); const k = 3.6; mark = el('path', { d: `M${cx - k},${cy - k}L${cx + k},${cy + k}M${cx - k},${cy + k}L${cx + k},${cy - k}`, class: 'miss-both' }, f.svg); }
     else mark = el('circle', { cx, cy, r: 2.6, class: 'hit' }, f.svg);
     const hitc = el('circle', { cx, cy, r: 8, fill: 'transparent' }, f.svg);
     hitc.addEventListener('mousemove', (evt) => showTip(`<b>From ${fmtDate(o.d)}</b><div class="tip-row"><span>Return</span><b>${spct(o.R)}</b></div><div class="tip-sub">${o.miss ? 'outside the range' : 'inside the range'}</div>`, evt));
@@ -273,3 +303,5 @@ export function sparkline(host, ys) {
   const x = lin(0, ys.length - 1, 2, w - 2), y = lin(lo, hi, h - 3, 3);
   el('path', { d: ys.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(''), class: 'ln s-main' }, svg);
 }
+
+export { showTip, hideTip, lin, niceTicks, frame };

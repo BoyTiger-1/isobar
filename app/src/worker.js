@@ -1,5 +1,7 @@
 // Runs analyses off the main thread. Public data is loaded once; uploaded series are cached by id.
 import { prepareMarket, analyze, customMarket, auditRange } from './engine/run.js';
+import { planStudy, dailyCpi } from './engine/plan.js';
+let cpiLevel = null;
 
 let ready = null;
 const customs = new Map();
@@ -26,6 +28,13 @@ self.onmessage = async (e) => {
     const t0 = performance.now();
     let res;
     if (kind === 'audit') res = auditRange(mm, subject.weights, opts);
+    else if (kind === 'plan') {
+      if (opts.real && !cpiLevel) {
+        const c = await fetch(new URL('data/cpi.json', base)).then((x) => { if (!x.ok) throw new Error('Could not load price data'); return x.json(); });
+        cpiLevel = dailyCpi(m.dates, c);
+      }
+      res = { rows: planStudy(m, opts.mixes, opts.h, { level: opts.real ? cpiLevel : null }), dataEnd: m.meta.end, dataStart: m.meta.start, real: !!opts.real };
+    }
     else {
       res = analyze(mm, gbm, subject.weights, opts);
       res.meta = mm.meta;

@@ -10,6 +10,7 @@ python3 -m venv .venv
 
 # 1. Download Ken French + FRED files (cached in research/data/raw), build app/public/data/market.json
 .venv/bin/python research/build_data.py "$@"
+.venv/bin/python research/build_cpi.py
 # 2. Model selection for the boosted trees, 1972-1989 only (documents the choice; not needed for step 3)
 .venv/bin/python research/dev_select.py
 # 3. Walk-forward training of the boosted trees -> app/public/data/gbm.json (deterministic)

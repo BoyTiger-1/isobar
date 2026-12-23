@@ -20,6 +20,7 @@
         </div>
       </a>
       <nav class="mainnav" aria-label="Main">
+        <a href="#/plan" data-nav="plan">Plan savings</a>
         <a href="#/forecast" data-nav="forecast report lab check">Workspace</a>
         <a href="#/import" data-nav="import">Import data</a>
         <a href="#/saved" data-nav="saved">Saved <span class="count" id="saved-count"></span></a>
@@ -28,6 +29,11 @@
     </div>
     <p class="dateline" id="dateline"></p>
   </header>
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+    <filter id="glow" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="7" /></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5" /></filter>
+  </defs></svg>
+  <div class="strip" id="strip" hidden></div>
 
   <main id="view" tabindex="-1">
     <section class="route" data-route="home" id="home"></section>
@@ -84,136 +90,152 @@
         <div class="ws-status" id="ws-status" role="status" aria-live="polite"></div>
 
         <section class="pane" data-pane="forecast" role="tabpanel">
-          <div class="hero" id="hero"></div>
-          <div class="card">
-            <div class="card-head">
-              <h3>Every month, against the range that was promised beforehand</h3>
+          <div class="fc-lead">
+            <div class="fc-answer" id="hero"></div>
+            <figure class="fc-visual">
+              <div class="legend" id="near-legend"></div>
+              <div id="near" class="chart"></div>
+              <figcaption class="note">The last three years, one mark per month, against the range each method gave beforehand. On the right, the range for the next 21 trading days.</figcaption>
+            </figure>
+          </div>
+          <div class="fc-audit" id="fc-audit"></div>
+          <section class="sec">
+            <div class="sec-head">
+              <h3>Every month since 1974, against the range promised beforehand</h3>
               <div class="zoom" id="zoom"></div>
             </div>
             <div class="legend" id="fan-legend"></div>
             <div id="fan" class="chart"></div>
             <p class="note">Each mark is one non-overlapping 21-trading-day period. Bands are drawn daily and use only data available on that date.</p>
-          </div>
-          <div class="card">
+          </section>
+          <section class="sec">
             <h3>When the misses happen</h3>
             <p class="note">Share of days in each year where the next month landed outside the range. A well-calibrated 90% range sits near 10% most years and does not pile up in crises.</p>
-            <div id="strip" class="chart"></div>
+            <div id="strip-heat" class="chart"></div>
             <div class="heat-key" id="heat-key"></div>
-          </div>
+          </section>
         </section>
 
         <section class="pane" data-pane="report" role="tabpanel" hidden>
-          <div class="grid2">
-            <div class="card">
-              <h3>Promised vs. delivered, at every level</h3>
-              <div class="legend" id="rel-legend"></div>
-              <div id="rel" class="chart"></div>
-              <p class="note">Zero means the range does what it says. Below zero means it covered fewer months than promised: too narrow.</p>
-            </div>
-            <div class="card">
-              <h3>Coverage in the months that matter</h3>
+          <div class="rp-lead">
+            <h2 class="pane-head" id="rp-head"></h2>
+            <div class="rp-visual">
               <div class="seg" id="cov-seg"></div>
               <div id="covbars" class="chart"></div>
             </div>
           </div>
-          <div class="card">
+          <div class="grid2">
+            <section class="sec">
+              <h3>Promised vs. delivered, at every level</h3>
+              <div class="legend" id="rel-legend"></div>
+              <div id="rel" class="chart"></div>
+              <p class="note">Zero means the range does what it says. Below zero means it covered fewer months than promised: too narrow.</p>
+            </section>
+            <section class="sec" id="study"></section>
+          </div>
+          <section class="sec">
             <h3>Interval methods, scored</h3>
             <div id="cov-table" class="tablewrap"></div>
-          </div>
-          <div class="card">
+          </section>
+          <section class="sec">
             <h3>Volatility models, scored</h3>
             <div class="seg" id="fc-seg"></div>
             <div id="fc-table" class="tablewrap"></div>
             <div class="legend" id="vol-legend"></div>
             <div id="volchart" class="chart"></div>
-          </div>
-          <div class="card" id="study"></div>
+          </section>
         </section>
 
         <section class="pane" data-pane="lab" role="tabpanel" hidden>
-          <p class="lab-intro">One decision a volatility forecast can support: hold less of the portfolio when forecast risk is high and more when it is low, with the rest in T-bills. Change the settings and watch the evidence. Every setting you try is counted, because trying many and keeping the best is how backtests lie.</p>
-          <div class="lab-controls card" id="lab-controls"></div>
-          <div class="lab-verdict" id="verdict"></div>
-          <div class="grid2">
-            <div class="card"><h3>Growth of $1 (log scale)</h3><div class="legend" id="lab-legend"></div><div id="wealth" class="chart"></div></div>
-            <div class="card"><h3>Drawdown from peak</h3><div id="dd" class="chart"></div></div>
+          <h2 class="pane-head">Would holding less when the forecast turns stormy have helped?</h2>
+          <p class="lab-intro">Hold less of the portfolio when forecast risk is high, the rest in T-bills. Every setting you try is counted, because trying many and keeping the best is how backtests lie.</p>
+          <div class="lab-lead">
+            <figure class="lab-visual"><div class="legend" id="lab-legend"></div><div id="wealth" class="chart"></div><div id="dd" class="chart"></div></figure>
+            <aside class="lab-side">
+              <div class="lab-verdict" id="verdict" aria-live="polite"></div>
+              <div class="lab-controls" id="lab-controls"></div>
+            </aside>
           </div>
           <div class="grid2">
-            <div class="card"><h3>Exposure to the portfolio</h3><div id="expo" class="chart"></div></div>
-            <div class="card"><h3>Side by side</h3><div id="lab-table" class="tablewrap"></div></div>
+            <section class="sec"><h3>How much of the portfolio it held</h3><div id="expo" class="chart"></div></section>
+            <section class="sec"><h3>Side by side</h3><div id="lab-table" class="tablewrap"></div></section>
           </div>
-          <div class="card"><h3>Your trials this session</h3><div id="trials" class="tablewrap"></div></div>
+          <section class="sec trials-sec"><h3>Your trials this session</h3><div id="trials" class="tablewrap"></div></section>
         </section>
 
         <section class="pane" data-pane="check" role="tabpanel" hidden>
-          <div class="card check-form">
-            <h3>Were you shown a range? Test it against history.</h3>
-            <p class="note">Robo-advisers, fund fact sheets and retirement calculators often say something like "in a typical year this portfolio could return between −10% and +22%". Enter what you were told. Isobar replays every start date in this portfolio's history and counts how often reality landed outside.</p>
-            <form id="check-form" class="check-grid">
-              <fieldset>
-                <legend>How was it stated?</legend>
-                <label class="radio"><input type="radio" name="mode" value="range" checked /> As a range</label>
-                <label class="radio"><input type="radio" name="mode" value="musd" /> As average return ± volatility</label>
+          <form id="check-form" class="check-sentence">
+            <h2 class="sentence" data-mode="range">I was told it would return between <span class="nw"><input class="fit" name="lo" type="number" step="0.1" value="-12" required aria-label="Low end, percent" />%</span> and <span class="nw"><input class="fit" name="hi" type="number" step="0.1" value="22" required aria-label="High end, percent" />%</span></h2>
+            <h2 class="sentence" data-mode="musd" hidden>I was told it averages <span class="nw"><input class="fit" name="mu" type="number" step="0.1" value="7" aria-label="Average return, percent" />%</span> a year, give or take <span class="nw"><input class="fit" name="sd" type="number" step="0.1" value="11" aria-label="Volatility, percent" />%</span> <select class="fit" name="z" aria-label="How many volatilities wide"><option value="1">once</option><option value="1.645">1.645 times</option><option value="1.96">1.96 times</option><option value="2">twice</option></select></h2>
+            <h2 class="sentence">over <select class="fit" name="h" aria-label="Period"><option value="21">a month</option><option value="63">a quarter</option><option value="252" selected>a year</option></select>, <span class="nw"><select class="fit" name="promised" aria-label="How often it was supposed to hold"><option value="0.68">2 in 3 times</option><option value="0.9" selected>9 in 10 times</option><option value="0.95">19 in 20 times</option><option value="0.99">99 in 100 times</option></select>.</span></h2>
+            <div class="check-actions">
+              <button class="btn" type="submit">Check it</button>
+              <fieldset class="mode-switch"><legend class="sr">How was it stated?</legend>
+                <label><input type="radio" name="mode" value="range" checked /> As a range</label>
+                <label><input type="radio" name="mode" value="musd" /> As average ± volatility</label>
               </fieldset>
-              <div class="row" data-mode="range">
-                <label class="field">Low end (%)<input name="lo" type="number" step="0.1" value="-12" required /></label>
-                <label class="field">High end (%)<input name="hi" type="number" step="0.1" value="22" required /></label>
-              </div>
-              <div class="row" data-mode="musd" hidden>
-                <label class="field">Average return (%)<input name="mu" type="number" step="0.1" value="7" /></label>
-                <label class="field">Volatility (%)<input name="sd" type="number" step="0.1" value="11" /></label>
-                <label class="field">Width<select name="z"><option value="1">± 1 volatility</option><option value="1.645">± 1.645 (90%)</option><option value="1.96">± 1.96 (95%)</option><option value="2">± 2 volatilities</option></select></label>
-              </div>
-              <div class="row">
-                <label class="field">Over what period?<select name="h"><option value="21">1 month</option><option value="63">3 months</option><option value="252" selected>1 year</option></select></label>
-                <label class="field">How often was it supposed to hold?<select name="promised"><option value="0.68">About 2 in 3 times (68%)</option><option value="0.9" selected>9 in 10 times (90%)</option><option value="0.95">19 in 20 times (95%)</option><option value="0.99">99 in 100 times</option></select></label>
-              </div>
-              <button class="btn" type="submit">Check this range</button>
-            </form>
-          </div>
-          <div id="check-out"></div>
+            </div>
+            <p class="check-intro">Robo-advisers, fact sheets and retirement calculators often show a range like this. Isobar replays every start date in this portfolio's history and counts how often reality landed outside it.</p>
+          </form>
+          <div id="check-out" aria-live="polite"></div>
         </section>
       </div>
     </section>
 
     <section class="route" data-route="import" hidden>
-      <div class="narrow">
-        <p class="eyebrow">Import</p>
-        <h1 class="page-title">Bring your own history</h1>
-        <p class="lede">Any daily price or return series works: a fund's NAV history, an ETF's prices from your broker, your own account's daily value. Isobar audits the textbook range for it and builds a calibrated one. The file never leaves your browser.</p>
-        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a CSV file">
-          <input type="file" id="file" accept=".csv,.txt,text/csv" hidden />
-          <p><b>Drop a CSV here</b> or <u>choose a file</u></p>
-          <p class="fine">Columns: a date, plus Close / Adj Close / NAV / Price, or a Return column. At least 4 years of daily rows.</p>
+      <div class="imp-grid">
+        <div class="imp-text">
+          <h1 class="page-title">Bring your own history.</h1>
+          <p class="lede">A fund's NAV history, an ETF's prices from your broker, your own account's daily value. Isobar audits the textbook range for it and builds a calibrated one. The file never leaves your browser.</p>
+          <p class="sample-line">No file handy? <button class="linkbtn" id="sample-go">Load the sample fund</button>, a synthetic 70% tech / 30% Treasury fund since 2004 built from the public data, or <a href="samples/sample-fund-prices.csv" download>download it</a> to see the format.</p>
         </div>
-        <details class="paste">
-          <summary>Or paste the data</summary>
-          <textarea id="paste" rows="8" placeholder="Date,Close&#10;2019-01-02,250.18&#10;2019-01-03,244.21&#10;…"></textarea>
-          <button class="btn ghost" id="paste-go">Read pasted data</button>
-        </details>
-        <p class="sample-line">No file handy? <button class="linkbtn" id="sample-go">Load the sample fund</button> (a synthetic 70% tech / 30% Treasury fund since 2004, built from the public data), or <a href="samples/sample-fund-prices.csv" download>download the sample CSV</a> to see the format.</p>
-        <div id="import-out" aria-live="polite"></div>
+        <div class="imp-drop">
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a CSV file">
+            <input type="file" id="file" accept=".csv,.txt,text/csv" hidden />
+            <p class="drop-big">Drop a CSV here</p>
+            <p>or <u>choose a file</u></p>
+            <pre class="drop-eg" aria-hidden="true">Date,Adj Close
+2019-01-02,250.18
+2019-01-03,244.21
+2019-01-04,252.39
+…</pre>
+            <p class="fine">A date column plus Close, Adj Close, NAV or Price, or a Return column. At least 4 years of daily rows.</p>
+          </div>
+          <details class="paste">
+            <summary>Or paste the data</summary>
+            <textarea id="paste" rows="8" placeholder="Date,Close&#10;2019-01-02,250.18&#10;2019-01-03,244.21&#10;…"></textarea>
+            <button class="btn ghost" id="paste-go">Read pasted data</button>
+          </details>
+        </div>
       </div>
+      <div id="import-out" aria-live="polite"></div>
     </section>
 
     <section class="route" data-route="saved" hidden>
-      <div class="narrow wide">
-        <p class="eyebrow">Saved on this device</p>
-        <h1 class="page-title">Your analyses</h1>
-        <div id="saved-list"></div>
-        <h2 class="kicker spaced">Imported series</h2>
-        <div id="upload-manage"></div>
-        <div class="io-row">
-          <button class="btn ghost" id="backup-btn">Download a backup</button>
-          <label class="btn ghost">Restore a backup<input type="file" id="restore" accept=".json" hidden /></label>
-        </div>
+      <h1 class="page-title">Saved on this device.</h1>
+      <div id="saved-list"></div>
+      <div class="saved-foot">
+        <section>
+          <h2 class="sub-head">Imported series</h2>
+          <div id="upload-manage"></div>
+        </section>
+        <section>
+          <h2 class="sub-head">Move to another browser</h2>
+          <p class="note">Everything here lives in this browser's storage. A backup file carries it to another device.</p>
+          <div class="io-row">
+            <button class="btn ghost" id="backup-btn">Download a backup</button>
+            <label class="btn ghost">Restore a backup<input type="file" id="restore" accept=".json" hidden /></label>
+          </div>
+        </section>
       </div>
     </section>
+
+    <section class="route plan" data-route="plan" id="plan" hidden></section>
 
     <section class="route prose" data-route="methods" id="methods" hidden></section>
 
     <section class="route" data-route="notfound" hidden>
-      <div class="narrow"><h1 class="page-title">Nothing here</h1><p><a href="#/">Back to the start</a></p></div>
+      <h1 class="page-title">No page here.</h1><p class="lede">The link may be from an older version. <a href="#/plan">Plan savings</a>, <a href="#/forecast">open the workspace</a> or <a href="#/">go to the start</a>.</p>
     </section>
   </main>
 

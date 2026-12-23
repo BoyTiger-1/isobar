@@ -16,7 +16,8 @@ I tested the textbook range on 48 portfolios from 1974 to 2026. A "90%" range co
 
 | View | What you can do |
 |---|---|
-| **Forecast** | Build a mix from the US market, 12 industries, 10-year Treasuries and T-bills, or pick one of your imported series. See next month's calibrated range beside the textbook one, and every month since 1974 marked hit or miss. |
+| **Plan savings** | Type an amount and when you will need it (6 months to 10 years). See what that money did in cash, bonds, a cautious mix, a 60/40 mix and all stocks, from every trading day since 1962 as a start date, after inflation or in dollars on paper. Pick a mix to live through six real crises in dollars: how low it went and how long until it was back. Print it or send the link. |
+| **Forecast** | Next month's range in percent and in dollars on your amount. Build a mix from the US market, 12 industries, 10-year Treasuries and T-bills, or pick one of your imported series. See next month's calibrated range beside the textbook one, and every month since 1974 marked hit or miss. |
 | **Report card** | Calibration at every level from 50% to 99%, coverage in six named crises, recessions and decades, six interval methods scored with Kupiec, Christoffersen and interval scores, six volatility models scored with QLIKE and Diebold-Mariano tests, a 1990-2026 holdout, and a negative control. |
 | **Decision lab** | Test one decision a forecast supports (scale down exposure when forecast risk is high) with trading costs, a rebalance band, optional leverage, paired bootstrap confidence intervals, and a deflated Sharpe ratio that counts every setting you have tried this session. |
 | **Check a range** | Type in the range an adviser or calculator gave you, as a range or as mean ± volatility, for a month, quarter or year. Isobar replays every start date and tells you how often it broke, in which decades, and in recessions. |
@@ -25,6 +26,28 @@ I tested the textbook range on 48 portfolios from 1974 to 2026. A "90%" range co
 | **Export** | Per-day CSV of every forecast and range, full JSON results, a printable PDF report, and a share link that reopens the same mix and settings. |
 
 Everything runs in the browser. Uploaded files and saved work stay in local storage.
+
+![Plan savings](docs/8-plan-savings.png)
+
+## For someone deciding what to do with savings
+
+Most people do not need a volatility model. They need to know what could happen to money they will need on a date. The planner answers that from history alone, with no model: every trading day since 1962 is a start date, and the money is followed for as long as you said you would leave it.
+
+The numbers it shows, from the public data (US, start dates 1962 to 2025):
+
+| Held for 1 year, after inflation | Lost buying power | Lost dollars on paper | Worst start, after inflation |
+|---|---:|---:|---:|
+| Cash (T-bills) | 40% of start dates | 0% | −8% |
+| 10-year Treasuries | 42% | 22% | −26% |
+| Cautious (30/60/10) | 29% | 12% | −24% |
+| Balanced (60/40) | 27% | 18% | −36% |
+| All US stocks | 27% | 22% | −49% |
+
+Cash never lost dollars, but it lost buying power in 40% of 1-year periods, and in 43% of 10-year periods. That is the part a "safe" label hides. The planner says how thin the evidence is next to every number: there are only 63 separate 1-year periods in the data and 5 separate 10-year periods, because overlapping start dates share most of their path. It shows history and never recommends a mix.
+
+The crisis replay puts the amount into the chosen mix the day before each of six fixed crisis windows (the same windows the report card uses) and follows it. For a 60/40 mix after inflation, $10,000 fell to $6,939 in the global financial crisis and took 36 months to get back; in 1973-74 it fell to $5,763 and took 124 months.
+
+![Crisis replay](docs/9-crisis-replay.png)
 
 ![Report card](docs/4-report-card.png)
 
@@ -70,6 +93,7 @@ Full tables: [RESULTS.md](RESULTS.md). Regenerate with `npm run evaluate`.
 - The 10-year Treasury series is built from yields with a duration-convexity approximation, not a traded index.
 - Portfolios are rebalanced daily at no cost; only the decision lab charges costs.
 - For imported series, market-wide inputs come from the public panel, which ends 30 October 2026. Later dates reuse the last values and the app warns.
+- The planner is plain history: no fees, taxes or fund tracking error, daily rebalancing, and few independent long periods (5 separate 10-year periods). Inflation is the BLS CPI-U, monthly, interpolated to days; October 2025 was never published (federal funding lapse) and is filled log-linearly, which the data file records.
 - This is an educational project, not investment advice. It never tells anyone to buy or sell.
 
 ## Running it
@@ -86,11 +110,11 @@ Details, tests and the judge demo path: [RUN.md](RUN.md).
 
 ```
 app/                 Vite web app (vanilla JS, hand-written SVG charts)
-  src/engine/        features, models, conformal intervals, statistics, backtest, CSV import (shared by browser and Node)
+  src/engine/        features, models, conformal intervals, statistics, backtest, savings planner, CSV import (shared by browser and Node)
   src/               views, router, local storage, worker
-  public/data/       market panel, trained trees, study summary
+  public/data/       market panel, trained trees, study summary, monthly CPI
   scripts/           npm test (unit tests) and npm run evaluate (48-portfolio study)
-research/            Python: data download, model selection, training, negative control, parity tests
+research/            Python: data download (build_data.py, build_cpi.py), model selection, training, negative control, parity tests
 RESULTS.md           generated results
 reproduce.sh         rebuild everything
 ```
@@ -99,6 +123,7 @@ reproduce.sh         rebuild everything
 
 - Kenneth R. French Data Library (Fama/French factors and 12 industry portfolios, daily, from CRSP). Used with attribution for education and research.
 - FRED, Federal Reserve Bank of St. Louis: DGS10, DTB3, USREC.
+- U.S. Bureau of Labor Statistics public API: CPI-U all items, seasonally adjusted (CUSR0000SA0, the series FRED calls CPIAUCSL), for the planner's after-inflation view.
 - Methods: Corsi (2009); Bollerslev (1986); RiskMetrics (1996); Vovk, Gammerman & Shafer conformal prediction; Gibbs & Candès (2021); Patton (2011); Diebold & Mariano (1995); Holm (1979); Kupiec (1995); Christoffersen (1998); Gneiting & Raftery (2007); Politis & Romano (1994); Bailey & López de Prado (2012, 2014); Moreira & Muir (2017).
 - Libraries: scikit-learn, NumPy, pandas, SciPy, Vite, three.js (MIT), Fontsource (Schibsted Grotesk, SIL OFL).
 - Built with help from Claude Code (Anthropic) as a coding assistant.

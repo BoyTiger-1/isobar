@@ -1,6 +1,7 @@
 import '@fontsource-variable/schibsted-grotesk';
 import './style.css';
 import './tool.css';
+import './pages.css';
 import { MODELS } from './engine/models.js';
 import { METHODS } from './engine/intervals.js';
 import { PRESETS } from './engine/presets.js';
@@ -10,6 +11,8 @@ import { fanChart, lineChart, reliabilityChart, coverageBars, missStrip, outcome
 import { renderMethods } from './methods.js';
 import { renderHome } from './home.js';
 import { uploads, saved, uid, backup, restore } from './store.js';
+import { renderPlan, planAmount, setPlanAmount } from './planner.js';
+import { stormStrip, monthlyPoints, fitWidth, fitAll } from './glow.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -100,12 +103,12 @@ function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, query] = h.split('?');
   const r = path || 'home';
-  const known = ['home', 'import', 'saved', 'methods', ...WS_ROUTES];
+  const known = ['home', 'import', 'saved', 'methods', 'plan', ...WS_ROUTES];
   state.route = known.includes(r) ? r : 'notfound';
   document.body.dataset.route = state.route;
   document.querySelectorAll('.route').forEach((s) => { s.hidden = !s.dataset.route.split(' ').includes(state.route); });
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav.split(' ').includes(state.route)));
-  const titles = { home: 'risk ranges, audited', forecast: 'Forecast', report: 'Report card', lab: 'Decision lab', check: 'Check a range', import: 'Import data', saved: 'Saved', methods: 'Method & limits', notfound: 'Not found' };
+  const titles = { plan: 'Plan savings', home: 'risk ranges, audited', forecast: 'Forecast', report: 'Report card', lab: 'Decision lab', check: 'Check a range', import: 'Import data', saved: 'Saved', methods: 'Method & limits', notfound: 'Not found' };
   document.title = `Isobar · ${titles[state.route]}`;
   if (WS_ROUTES.includes(state.route)) {
     if (query) applyParams(new URLSearchParams(query));
@@ -119,10 +122,45 @@ function route() {
   if (state.route === 'saved') renderSaved();
   if (state.route === 'methods' && !$('methods').dataset.done) { renderMethods($('methods')); $('methods').dataset.done = 1; }
   if (state.route === 'import') renderImportIdle();
+  if (state.route === 'plan') renderPlan($('plan'), query, { call, toast, customMix: () => (state.subject === 'mix' && !state.preset && subjectDesc() ? { w: weights(), name: mixName() } : null) });
+  showStrip();
   updateCounts();
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+
+// ---------------- the 52-year strip under the masthead ----------------
+let heroPts = null;
+async function showStrip() {
+  const host = $('strip'), r = state.route;
+  host.hidden = r === 'home' || r === 'notfound';
+  if (host.hidden) return;
+  if (WS_ROUTES.includes(r)) { if (state.res && !state.error) drawWsStrip(); return; }
+  try { heroPts = heroPts || (await (await fetch('data/hero.json')).json()).s6040.points; } catch { host.hidden = true; return; }
+  if (host.dataset.kind !== 'hero') {
+    host.dataset.kind = 'hero';
+    const s = stormStrip(host, heroPts.map((p) => [p[0], p[1], p[2], p[3]]), { caption: '60/40 stocks/bonds, every month since 1974. Coral: outside the textbook range.' });
+    host.dataset.misses = s.misses;
+  }
+}
+function drawWsStrip() {
+  const r = state.res, host = $('strip');
+  const key = state.resSig;
+  if (host.dataset.kind === key) return;
+  host.dataset.kind = key;
+  const pts = monthlyPoints(r.series, r.period.intervalFrom);
+  if (!pts.length) { host.hidden = true; return; }
+  const y0 = Math.floor(pts[0][0] / 1e4);
+  stormStrip(host, pts, {
+    caption: `${subjectName()}, every month since ${y0}. Coral: outside the textbook range.`,
+    onPick: (p) => {
+      if (state.route !== 'forecast') return;
+      const y = Math.floor(p[0] / 1e4);
+      ZOOMS.find((z) => z.id === 'pick') ? Object.assign(ZOOMS.find((z) => z.id === 'pick'), { from: (y - 1) * 10000 + 101, to: (y + 1) * 10000 + 1231, name: `${y}` }) : ZOOMS.push({ id: 'pick', name: `${y}`, from: (y - 1) * 10000 + 101, to: (y + 1) * 10000 + 1231 });
+      state.zoom = 'pick'; clearTimeout(drawWsStrip.t); drawWsStrip.t = setTimeout(renderFanOnly, 60);
+    },
+  });
+}
 
 function updateCounts() { const n = saved.list().length; $('saved-count').textContent = n ? n : ''; }
 
@@ -211,6 +249,7 @@ function renderWorkspace() {
   $('dateline').innerHTML = r.custom
     ? `<b>${esc(subjectName())}</b> · ${fmtDate(r.meta.start)} to ${fmtDate(r.meta.end)} · ${r.meta.n.toLocaleString()} days · ${Math.round(r.ms)} ms`
     : `Public data through <b>${fmtDate(r.now.date)}</b> · ${r.meta.n.toLocaleString()} trading days · computed in ${Math.round(r.ms)} ms`;
+  if (!document.body.classList.contains('printing')) { $('strip').hidden = false; drawWsStrip(); }
   if (state.route === 'forecast') renderForecast();
   if (state.route === 'report') renderReport();
   if (state.route === 'lab') renderLab();
@@ -218,43 +257,51 @@ function renderWorkspace() {
 }
 
 // ---------------- forecast ----------------
+const smoney = (v) => `${v < 0 ? '−' : '+'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
 function renderForecast() {
   const r = state.res, a = r.alpha, nom = 1 - a;
   const tb = r.coverage.textbook, ac = r.coverage.aci;
   const [l, h] = r.now.intervals.aci, [tl, th] = r.now.intervals.textbook;
   const mName = MODELS.find((m) => m.id === state.model).short;
   const y0 = String(r.period.intervalFrom).slice(0, 4), y1 = String(r.period.to).slice(0, 4);
-  const recTxt = (c) => (Number.isFinite(c.recession.coverage) && c.recession.n > 100 ? pct(1 - c.recession.coverage, 0) : '–');
+  const okRec = (c) => Number.isFinite(c.recession.coverage) && c.recession.n > 100;
+  const A = planAmount();
   $('hero').innerHTML = `
-    <div class="hero-main">
-      <p class="eyebrow">${esc(subjectName())} · next 21 trading days after ${fmtDate(r.now.date)}</p>
-      <h2 class="range"><span class="neg">${spct(l)}</span><span class="to">to</span><span class="pos">${spct(h)}</span></h2>
-      <p class="range-sub">Isobar's ${pct(nom, 0)} range. Forecast volatility ${pct(r.now.sigma[state.model], 1)} a year (${mName}); long-run average ${pct(r.now.longVol, 1)}.</p>
-      <div class="range-bar" id="rangebar"></div>
-      <p class="fine">A range, not a prediction of direction. Isobar does not forecast whether the next month is up or down (see Report card, negative control).</p>
-    </div>
-    <div class="audit">
-      <p class="eyebrow">The audit, ${y0}–${y1}</p>
-      <div class="audit-row">
-        <div><span class="big ${tb.all.coverage < nom - 0.02 ? 'bad' : ''}">${pct(1 - tb.all.coverage, 0)}</span><span class="lab">of months the <b>textbook range</b> missed. It promised ${pct(a, 0)}.</span></div>
-        <div><span class="big ${tb.recession.coverage < nom - 0.05 ? 'bad' : ''}">${recTxt(tb)}</span><span class="lab">missed during recessions, when people decide whether to sell.</span></div>
-      </div>
-      <div class="audit-row">
-        <div><span class="big good">${pct(1 - ac.all.coverage, 0)}</span><span class="lab">missed by <b>Isobar's range</b>.</span></div>
-        <div><span class="big">${recTxt(ac)}</span><span class="lab">missed by Isobar in recessions. Better, not perfect.</span></div>
-      </div>
-      <p class="fine">Textbook range today: ${spct(tl)} to ${spct(th)} (normal curve, all-history volatility). Counted on ${r.period.n.toLocaleString()} daily forecasts.</p>
-    </div>`;
-  rangeBar($('rangebar'), [l, h], [tl, th]);
-  const zs = ZOOMS.filter((z) => z.id === 'all' || (z.from >= r.period.intervalFrom - 10000 && z.from <= r.period.to));
-  if (!zs.find((z) => z.id === state.zoom)) state.zoom = 'all';
-  $('zoom').innerHTML = zs.map((z) => `<button class="chip sm ${z.id === state.zoom ? 'on' : ''}" data-z="${z.id}">${z.name}</button>`).join('');
-  $('zoom').onclick = (e) => { const b = e.target.closest('[data-z]'); if (!b) return; state.zoom = b.dataset.z; renderForecast(); };
-  $('fan-legend').innerHTML = `<span><i class="sw band-main"></i>Isobar range</span><span><i class="sw band-ref"></i>Textbook range</span><span><i class="mk hit"></i>Inside both</span><span><i class="mk x-ref"></i>Textbook missed</span><span><i class="mk x-both"></i>Both missed</span>`;
-  const z = ZOOMS.find((q) => q.id === state.zoom);
-  fanChart($('fan'), r.series, { from: z.from, to: z.to, refId: 'textbook', mainId: 'aci', refName: 'Textbook', mainName: 'Isobar' });
-  missStrip($('strip'), r.series, ['textbook', 'normal1y', 'aci'], ['Textbook', 'Normal, 1y vol', 'Isobar'], r.period.intervalFrom);
+    <div class="ans-main"><p class="ans-k">${esc(subjectName())}, the next month (21 trading days) after ${fmtDate(r.now.date)}</p>
+    <h2 class="range"><span>${spct(l)}</span><span class="to">to</span><span>${spct(h)}</span></h2></div>
+    <div class="ans-side"><p class="money-line">On <label class="money-in"><span aria-hidden="true">$</span><input id="fc-amt" inputmode="numeric" aria-label="Amount in dollars" value="${A.toLocaleString('en-US')}" /></label> that is <b id="fc-m-lo">${smoney(A * l)}</b> to <b id="fc-m-hi">${smoney(A * h)}</b>.</p>
+    <p class="range-sub">Isobar's ${pct(nom, 0)} range: about ${Math.round(nom * 10)} in 10 months like this should land inside it. The textbook range today is ${spct(tl)} to ${spct(th)}. Forecast volatility ${pct(r.now.sigma[state.model], 1)} a year (${mName}), long-run ${pct(r.now.longVol, 1)}.</p>
+    <p class="fine">A range, not a call on direction: the same models cannot tell up months from down ones (Report card, negative control).</p></div>`;
+  const amt = $('fc-amt'); fitWidth(amt);
+  amt.oninput = () => {
+    const v = +amt.value.replace(/[^0-9.]/g, ''); fitWidth(amt);
+    if (v > 0) { setPlanAmount(v); $('fc-m-lo').textContent = smoney(v * l); $('fc-m-hi').textContent = smoney(v * h); }
+  };
+  $('fc-audit').innerHTML = `
+    <p class="audit-head">The audit, ${y0}–${y1}, on ${r.period.n.toLocaleString()} daily forecasts. The textbook range promised to miss ${pct(a, 0)} of months. It missed <span class="hot">${pct(1 - tb.all.coverage, 0)}</span>${okRec(tb) ? `, and <span class="hot">${pct(1 - tb.recession.coverage, 0)}</span> in recessions` : ''}.</p>
+    <dl class="audit4">
+      <div><dt>Textbook, all months</dt><dd class="${tb.all.coverage < nom - 0.02 ? 'hot' : ''}">${pct(1 - tb.all.coverage, 0)}</dd><dd class="lab">missed</dd></div>
+      <div><dt>Textbook, recessions</dt><dd class="${okRec(tb) && tb.recession.coverage < nom - 0.05 ? 'hot' : ''}">${okRec(tb) ? pct(1 - tb.recession.coverage, 0) : '–'}</dd><dd class="lab">missed, when people decide whether to sell</dd></div>
+      <div><dt>Isobar, all months</dt><dd class="cool">${pct(1 - ac.all.coverage, 0)}</dd><dd class="lab">missed</dd></div>
+      <div><dt>Isobar, recessions</dt><dd class="cool">${okRec(ac) ? pct(1 - ac.recession.coverage, 0) : '–'}</dd><dd class="lab">missed. Better, not perfect.</dd></div>
+    </dl>`;
+  const last = r.series.dates[r.series.dates.length - 1];
+  $('near-legend').innerHTML = `<span><i class="sw band-main"></i>Isobar range</span><span><i class="sw band-ref"></i>Textbook range</span><span><i class="mk hit"></i>Inside</span><span><i class="mk x-ref"></i>Textbook missed</span><span><i class="mk x-both"></i>Both missed</span>`;
+  const narrow = $('near').clientWidth < 560;
+  fanChart($('near'), r.series, { from: last - 30000, to: 99999999, refId: 'textbook', mainId: 'aci', refName: 'Textbook', mainName: 'Isobar', h: narrow ? 340 : Math.max(380, Math.min(520, innerHeight - 330)), ahead: { lo: l, hi: h, tlo: tl, thi: th } });
+  renderFanOnly();
+  missStrip($('strip-heat'), r.series, ['textbook', 'normal1y', 'aci'], ['Textbook', 'Normal, 1y vol', 'Isobar'], r.period.intervalFrom);
   $('heat-key').innerHTML = `<span>share of days missed</span>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<i style="background:var(--heat-${k})"></i><em>${k === 6 ? '48%+' : `${k * 8}%`}</em>`).join('')}`;
+}
+function renderFanOnly() {
+  const r = state.res; if (!r || state.route !== 'forecast') return;
+  const zs = ZOOMS.filter((z) => z.id === 'all' || z.id === 'pick' || (z.from >= r.period.intervalFrom - 10000 && z.from <= r.period.to));
+  if (!zs.find((z) => z.id === state.zoom)) state.zoom = 'all';
+  $('zoom').innerHTML = zs.map((z) => `<button class="chip sm ${z.id === state.zoom ? 'on' : ''}" data-z="${z.id}" aria-pressed="${z.id === state.zoom}">${z.name}</button>`).join('');
+  $('zoom').onclick = (e) => { const b = e.target.closest('[data-z]'); if (!b) return; state.zoom = b.dataset.z; renderFanOnly(); };
+  $('fan-legend').innerHTML = $('near-legend').innerHTML;
+  const z = ZOOMS.find((q) => q.id === state.zoom);
+  fanChart($('fan'), r.series, { from: z.from, to: z.to, refId: 'textbook', mainId: 'aci', refName: 'Textbook', mainName: 'Isobar', h: 400 });
 }
 
 function rangeBar(host, iso, tb) {
@@ -276,6 +323,10 @@ const pv = (p) => (!Number.isFinite(p) ? '–' : p < 0.001 ? '<0.001' : p.toFixe
 
 function renderReport() {
   const r = state.res, nom = 1 - r.alpha;
+  const tR = r.coverage.textbook.recession, aR = r.coverage.aci.recession;
+  $('rp-head').innerHTML = Number.isFinite(tR.coverage) && tR.n > 100
+    ? `A ${pct(nom, 0)} range should hold ${pct(nom, 0)} of the time. In recessions the textbook range held <span class="hot">${pct(tR.coverage, 0)}</span>. Isobar's held <span class="cool">${pct(aR.coverage, 0)}</span>.`
+    : `A ${pct(nom, 0)} range should hold ${pct(nom, 0)} of the time. The textbook range held <span class="hot">${pct(r.coverage.textbook.all.coverage, 0)}</span>. Isobar's held <span class="cool">${pct(r.coverage.aci.all.coverage, 0)}</span>.`;
   const relSeries = [
     { id: 'textbook', name: 'Textbook', cls: 's-ref' },
     { id: 'normalModel', name: 'Normal + forecast', cls: 's-3', labelDy: 14 },
@@ -297,7 +348,7 @@ function renderReport() {
     rows.push({ name: n, v: r.coverage.aci[k].coverage, cls: 'b-main', n: r.coverage.aci[k].n });
     rows.push({ name: '', v: r.coverage.textbook[k].coverage, cls: 'b-ref', n: r.coverage.textbook[k].n });
   }
-  if (rows.length) coverageBars($('covbars'), rows, nom, { label: 'Coverage by period' }); else $('covbars').innerHTML = '<p class="note">This series does not overlap any of these periods.</p>';
+  if (rows.length) coverageBars($('covbars'), rows, nom, { label: 'Coverage by period', rowH: rows.length > 10 ? 30 : 36, barH: 14 }); else $('covbars').innerHTML = '<p class="note">This series does not overlap any of these periods.</p>';
 
   $('cov-table').innerHTML = tbl(
     ['Method', 'Coverage', 'Missed low', 'Missed high', 'Avg width', 'Interval score ↓', 'Kupiec p', 'Christoffersen p', 'Worst miss'],
@@ -379,20 +430,26 @@ function renderLab() {
   $('lab-model').textContent = `${MODELS.find((m) => m.id === state.model).short} (change on the left)`;
   const N = new Set(state.trials.map((t) => t.sig)).size;
   const verdict = d.lo > 0 && B.pAdjusted < 0.05 && B.deflated.dsr > 0.95 ? 'holds up' : d.est > 0 ? 'is not established' : 'does not appear';
+  const word = verdict === 'holds up' ? 'Holds up.' : verdict === 'is not established' ? 'Not proven.' : 'No.';
   $('verdict').innerHTML = `
-    <div><p class="eyebrow">Sharpe ratio, strategy minus buy-and-hold</p><p class="vbig">${d.est >= 0 ? '+' : '−'}${Math.abs(d.est).toFixed(2)}</p><p class="lab">95% bootstrap CI ${d.lo.toFixed(2)} to ${d.hi.toFixed(2)}</p></div>
-    <div><p class="eyebrow">p-value, one test</p><p class="vbig">${pv(d.pOneSided)}</p><p class="lab">paired stationary bootstrap, 21-day blocks</p></div>
-    <div><p class="eyebrow">p-value after your ${N} trial${N === 1 ? '' : 's'}</p><p class="vbig ${B.pAdjusted < 0.05 ? '' : 'muted'}">${pv(B.pAdjusted)}</p><p class="lab">Bonferroni across every setting tried</p></div>
-    <div><p class="eyebrow">Deflated Sharpe of the improvement</p><p class="vbig ${B.deflated.dsr > 0.95 ? '' : 'muted'}">${pct(B.deflated.dsr, 0)}</p><p class="lab">confidence the edge over buy-and-hold is real${B.deflated.trials > 1 ? `, after discounting for the best of ${B.deflated.trials} settings` : ''} (Bailey &amp; López de Prado 2014). Needs 95%.</p></div>
-    <p class="verdict-line">After costs, the improvement over buy-and-hold <b>${verdict}</b>. Max drawdown ${pct(H.maxDD, 0)} → ${pct(S.maxDD, 0)}; return ${pct(H.cagr, 1)} → ${pct(S.cagr, 1)} a year.</p>`;
+    <p class="v-word ${verdict === 'holds up' ? 'cool' : ''}">${word}</p>
+    <p class="verdict-line">After costs, the improvement over buy-and-hold <b>${verdict}</b>. Worst fall ${pct(H.maxDD, 0)} → ${pct(S.maxDD, 0)}; return ${pct(H.cagr, 1)} → ${pct(S.cagr, 1)} a year.</p>
+    <dl class="v-nums">
+      <div><dt>Sharpe ratio, strategy minus buy-and-hold</dt><dd>${d.est >= 0 ? '+' : '−'}${Math.abs(d.est).toFixed(2)}</dd><dd class="lab">95% bootstrap interval ${d.lo.toFixed(2)} to ${d.hi.toFixed(2)}</dd></div>
+      <div><dt>p-value, one test</dt><dd>${pv(d.pOneSided)}</dd><dd class="lab">paired stationary bootstrap, 21-day blocks</dd></div>
+      <div><dt>p-value after your ${N} trial${N === 1 ? '' : 's'}</dt><dd class="${B.pAdjusted < 0.05 ? '' : 'muted'}">${pv(B.pAdjusted)}</dd><dd class="lab">Bonferroni across every setting tried</dd></div>
+      <div><dt>Deflated Sharpe of the improvement</dt><dd class="${B.deflated.dsr > 0.95 ? '' : 'muted'}">${pct(B.deflated.dsr, 0)}</dd><dd class="lab">confidence the edge is real${B.deflated.trials > 1 ? `, after discounting for the best of ${B.deflated.trials} settings` : ''} (Bailey &amp; López de Prado 2014). Needs 95%.</dd></div>
+    </dl>`;
   const sr = B.series;
   const wealth = (xs) => { let w = 1; return xs.map((v) => (w *= 1 + v)); };
   const ws = wealth(sr.strat), wb = wealth(sr.bh);
   const dd = (w) => { let p = 0; return w.map((v) => { p = Math.max(p, v); return v / p - 1; }); };
-  $('lab-legend').innerHTML = '<span><i class="sw s-main"></i>Volatility-targeted</span><span><i class="sw s-ink"></i>Buy and hold</span>';
-  lineChart($('wealth'), sr.dates, [{ name: 'Vol-targeted', ys: ws, cls: 's-main' }, { name: 'Buy & hold', ys: wb, cls: 's-ink' }], { logY: true, yFmt: (v) => `$${v >= 10 ? v.toFixed(0) : v.toFixed(2)}`, label: 'Growth of one dollar', stride: 5 });
-  lineChart($('dd'), sr.dates, [{ name: 'Vol-targeted', ys: dd(ws), cls: 's-main' }, { name: 'Buy & hold', ys: dd(wb), cls: 's-ink' }], { yFmt: (v) => pct(v, 0), label: 'Drawdown', stride: 5 });
-  lineChart($('expo'), sr.dates, [{ name: 'Exposure', ys: sr.expo, cls: 's-main' }], { yFmt: (v) => `${(v * 100).toFixed(0)}%`, label: 'Exposure', stride: 5, h: 200 });
+  $('lab-legend').innerHTML = `<span><i class="sw s-main"></i>Hold less when stormy</span><span><i class="sw s-ink"></i>Buy and hold</span><span class="leg-note">$${planAmount().toLocaleString('en-US')} from ${String(sr.dates[0]).slice(0, 4)}, log scale. Below: the fall from each high.</span>`;
+  const A = planAmount(), big = $('wealth').clientWidth > 560;
+  const kfmt = (v) => `$${v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : Math.round(v).toLocaleString('en-US')}`;
+  lineChart($('wealth'), sr.dates, [{ name: 'Hold less when stormy', ys: ws.map((v) => v * A), cls: 's-main', glow: true }, { name: 'Buy and hold', ys: wb.map((v) => v * A), cls: 's-ink' }], { logY: true, yFmt: kfmt, label: `Growth of $${A.toLocaleString('en-US')}`, stride: 5, h: big ? 380 : 280 });
+  lineChart($('dd'), sr.dates, [{ name: 'Hold less when stormy', ys: dd(ws), cls: 's-main', glow: true }, { name: 'Buy and hold', ys: dd(wb), cls: 's-ink' }], { yFmt: (v) => pct(v, 0), label: 'Fall from the last high', stride: 5, h: 150 });
+  lineChart($('expo'), sr.dates, [{ name: 'Exposure', ys: sr.expo, cls: 's-main', glow: true }], { yFmt: (v) => `${(v * 100).toFixed(0)}%`, label: 'Exposure', stride: 5, h: 220 });
   const row = (n, f) => ({ cells: [n, f(H), f(S)] });
   $('lab-table').innerHTML = tbl(['', 'Buy &amp; hold', 'Vol-targeted'], [
     row('Return a year', (x) => pct(x.cagr, 2)), row('Volatility', (x) => pct(x.vol, 1)), row('Sharpe', (x) => x.sharpe.toFixed(2)),
@@ -411,9 +468,15 @@ function syncLab() { for (const [k, , , , , fmt] of LAB_CTL) { const i = documen
 // ---------------- check a range ----------------
 function renderCheckIdle() {
   const f = $('check-form');
-  if (f.dataset.bound) return;
+  if (f.dataset.bound) { if (f.dataset.sig !== subjectKey()) { f.dataset.sig = subjectKey(); f.requestSubmit(); } return; }
   f.dataset.bound = 1;
+  f.dataset.sig = subjectKey();
+  setTimeout(() => f.requestSubmit(), 0);
+  fitAll(f);
+  f.addEventListener('input', (e) => { if (e.target.classList.contains('fit')) fitWidth(e.target); });
   f.addEventListener('change', (e) => {
+    if (e.target.classList.contains('fit')) fitWidth(e.target);
+    if (e.target.name === 'mode') setTimeout(() => fitAll(f), 0);
     if (e.target.name === 'mode') f.querySelectorAll('[data-mode]').forEach((row) => { row.hidden = row.dataset.mode !== e.target.value; });
   });
   f.addEventListener('submit', async (e) => {
@@ -425,9 +488,11 @@ function renderCheckIdle() {
     else { const mu = +fd.get('mu') / 100, sd = +fd.get('sd') / 100, z = +fd.get('z'); const k = h / 252; lo = mu * k - z * sd * Math.sqrt(k); hi = mu * k + z * sd * Math.sqrt(k); }
     if (!(hi > lo)) { $('check-out').innerHTML = '<div class="card"><p class="err">The high end has to be above the low end.</p></div>'; return; }
     const subj = subjectDesc(); if (!subj) { $('check-out').innerHTML = '<div class="card"><p class="err">Pick a portfolio or imported series on the left first.</p></div>'; return; }
-    $('check-out').innerHTML = '<div class="card"><p><span class="spin"></span> Replaying history…</p></div>';
+    if (!$('check-out').innerHTML) $('check-out').innerHTML = '<p class="loading"><span class="spin"></span> Replaying every start date…</p>';
+    $('check-out').classList.add('is-busy');
     try {
       const a = await call('audit', subj, { lo, hi, h, promised });
+      $('check-out').classList.remove('is-busy');
       renderCheck(a);
     } catch (err) { $('check-out').innerHTML = `<div class="card"><p class="err">${esc(err.message)}</p></div>`; }
   });
@@ -436,25 +501,35 @@ function renderCheck(a) {
   const per = { 21: 'month', 63: 'quarter', 252: 'year' }[a.h];
   const promisedMiss = 1 - a.promised;
   const worse = a.missRate > promisedMiss * 1.25;
-  const k = a.kupiec;
+  const k = a.kupiec, A = planAmount();
   $('check-out').innerHTML = `
-    <div class="card check-result">
-      <p class="eyebrow">${esc(subjectName())} · range ${spct(a.lo)} to ${spct(a.hi)} over a ${per} · ${fmtDate(a.from)} to ${fmtDate(a.to)}</p>
-      <div class="stats4">
-        <div><span class="big ${worse ? 'bad' : 'good'}">${pct(a.missRate, 0)}</span><span class="lab">of ${per}s landed outside the range. It implied about ${pct(promisedMiss, 0)}.</span></div>
-        <div><span class="big">${pct(a.belowRate, 0)}</span><span class="lab">fell below the low end (${pct(a.aboveRate, 0)} rose above the high end).</span></div>
-        <div><span class="big ${a.recessionMissRate > promisedMiss * 1.5 ? 'bad' : ''}">${Number.isFinite(a.recessionMissRate) ? pct(a.recessionMissRate, 0) : '–'}</span><span class="lab">missed when the ${per} started in an NBER recession.</span></div>
-        <div><span class="big">${pct(a.worst.R, 0)}</span><span class="lab">worst ${per}, starting ${fmtDate(a.worst.date)}.</span></div>
+    <div class="ck-lead">
+      <div class="ck-num">
+        <p class="ck-k">${esc(subjectName())}, ${spct(a.lo)} to ${spct(a.hi)} over a ${per}, every start from ${fmtDate(a.from)} to ${fmtDate(a.to)}</p>
+        <p class="ck-big ${worse ? 'hot' : 'cool'}">${pct(a.missRate, 0)}</p>
+        <p class="ck-say">of ${per}s landed outside the range. The promise implied about ${pct(promisedMiss, 0)}.</p>
+        <p class="verdict-line">${k.p < 0.05 ? `A statistically clear mismatch: on ${a.nonOverlap} separate ${per}s the miss rate ${k.rate > promisedMiss ? 'is above' : 'is below'} the promise (Kupiec p = ${pv(k.p)}).` : `Not statistically distinguishable from the promise on ${a.nonOverlap} separate ${per}s (Kupiec p = ${pv(k.p)}). With ${a.nonOverlap < 60 ? 'this few independent periods that is weak evidence either way' : 'this much data that is reassuring, but check when the misses happen'}.`}</p>
+        <dl class="ck-dl">
+          <div><dt>Fell below the low end</dt><dd>${pct(a.belowRate, 0)}</dd></div>
+          <div><dt>Rose above the high end</dt><dd>${pct(a.aboveRate, 0)}</dd></div>
+          <div><dt>Missed, starting in a recession</dt><dd class="${a.recessionMissRate > promisedMiss * 1.5 ? 'hot' : ''}">${Number.isFinite(a.recessionMissRate) ? pct(a.recessionMissRate, 0) : '–'}</dd></div>
+          <div><dt>Worst ${per}, from ${fmtDate(a.worst.date)}</dt><dd class="hot">${pct(a.worst.R, 0)}</dd><dd class="lab">${smoney(A * a.worst.R)} on $${A.toLocaleString('en-US')}</dd></div>
+        </dl>
       </div>
-      <p class="verdict-line">${k.p < 0.05 ? `A statistically clear mismatch: with ${a.nonOverlap} non-overlapping ${per}s the miss rate ${k.rate > promisedMiss ? 'exceeds' : 'falls below'} the promise (Kupiec p = ${pv(k.p)}).` : `Not statistically distinguishable from the promise on ${a.nonOverlap} non-overlapping ${per}s (Kupiec p = ${pv(k.p)}). With ${a.nonOverlap < 60 ? 'this few independent periods' : 'this much data'}, that is ${a.nonOverlap < 60 ? 'weak evidence either way' : 'reassuring, but check when the misses happen'}.`}</p>
-      ${a.worstStreak.len > 1 ? `<p class="note">Longest run of start dates that all ended below the range: ${a.worstStreak.len} trading days, ${fmtDate(a.worstStreak.from)} to ${fmtDate(a.worstStreak.to)}. Misses arrive in clusters, which is when the range matters most.</p>` : ''}
-      <div class="grid2">
-        <div><h4>Each non-overlapping ${per}</h4><div id="check-chart" class="chart"></div></div>
-        <div><h4>Share of ${per}s inside the range, by decade</h4><div id="check-dec" class="chart"></div></div>
-      </div>
-      <p class="note">Every trading day is used as a start date (overlapping windows) for the rates; the test and the dot chart use non-overlapping ${per}s. A static range ignores that risk changes over time, which is the gap Isobar's forecast ranges close for 21-day horizons.</p>
+      <figure class="ck-visual">
+        <div class="legend"><span><i class="sw band-ref"></i>The range you were told</span><span><i class="mk hit"></i>Inside</span><span><i class="mk x-both"></i>Outside</span></div>
+        <div id="check-chart" class="chart"></div>
+        <figcaption class="note">Each mark is one separate ${per}. Rates above use every trading day as a start date.</figcaption>
+      </figure>
+    </div>
+    <div class="grid2">
+      <section class="sec"><h3>Share of ${per}s inside the range, by decade</h3><div id="check-dec" class="chart"></div></section>
+      <section class="sec"><h3>Why it breaks</h3>
+        ${a.worstStreak.len > 1 ? `<p class="note">Longest run of start dates that all ended below the range: ${a.worstStreak.len} trading days, ${fmtDate(a.worstStreak.from)} to ${fmtDate(a.worstStreak.to)}. Misses arrive in clusters, which is when the range matters most.</p>` : ''}
+        <p class="note">A fixed range ignores that risk changes over time. Isobar's forecast ranges move with it, for 21-day horizons; see the Forecast and Report card tabs. To see what a range means for money you will need on a date, use <a href="#/plan">Plan savings</a>.</p>
+      </section>
     </div>`;
-  outcomeChart($('check-chart'), a.outcomes, a.lo, a.hi);
+  outcomeChart($('check-chart'), a.outcomes, a.lo, a.hi, { h: $('check-chart').clientWidth > 560 ? 420 : 300 });
   coverageBars($('check-dec'), a.byDecade.map((d) => ({ name: `${d.dec}s`, v: 1 - d.rate, cls: 'b-main', n: d.n })), a.promised, { label: 'Coverage by decade' });
 }
 
@@ -525,12 +600,18 @@ function renderSaved() {
       <dl><div><dt>Textbook missed</dt><dd>${pct(h.textbookMiss, 0)}</dd></div><div><dt>Isobar missed</dt><dd>${pct(h.isobarMiss, 0)}</dd></div><div><dt>Forecast vol</dt><dd>${pct(h.vol, 0)}</dd></div></dl>
       <div class="saved-actions"><button class="btn sm" data-open="${s.id}">Open</button><button class="linkbtn danger" data-del="${s.id}">Delete</button></div>
     </article>`;
-  }).join('')}</div>` : `<div class="empty"><h2>Nothing saved yet</h2><p>Run an analysis in the workspace and press <b>Save analysis</b>. Saved items live in this browser only.</p><a class="btn" href="#/forecast">Open the workspace</a></div>`;
+  }).join('')}</div>` : `<div class="saved-empty"><p class="se-say">Nothing saved yet. Press <b>Save analysis</b> in the workspace and it appears here, on this device only. Three places to start:</p>
+    <nav class="se-rows" aria-label="Start an analysis">
+      <a href="#/plan"><b>Plan savings</b><span>Type an amount and when you need it. See what each mix did, after inflation.</span></a>
+      <a href="#/forecast?w=MKT:60,BOND10:40"><b>A 60/40 portfolio</b><span>Next month's range, and how often the textbook range broke since 1974.</span></a>
+      <a href="#/check"><b>Check a range you were shown</b><span>Type in what an adviser or calculator told you.</span></a>
+    </nav></div>`;
   list.forEach((s) => { const el = document.querySelector(`[data-spark="${s.id}"]`); if (el && s.spark) sparkline(el, s.spark); });
   $('saved-list').onclick = (e) => {
     const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
     if (o) {
       const s = saved.list().find((x) => x.id === o.dataset.open);
+      if (!s) return;
       if (s.subject.type === 'upload') { if (!uploads.get(s.subject.uploadId)) { toast('That imported series was deleted.'); return; } state.subject = 'upload'; state.uploadId = s.subject.uploadId; }
       else { state.subject = 'mix'; state.raw = s.subject.raw; state.preset = s.subject.preset; }
       state.model = s.model; state.alpha = s.alpha; state.bt = { ...s.bt };
@@ -575,7 +656,7 @@ async function readFile(f) {
   if (f.size > 20e6) { showImportError('That file is over 20 MB. Isobar expects one daily series.'); return; }
   handleText(await f.text(), f.name.replace(/\.(csv|txt)$/i, ''));
 }
-function showImportError(msg) { $('import-out').innerHTML = `<div class="card error-card"><h3>Could not use that data</h3><p>${esc(msg)}</p><p class="note">Expected: a header row, a date column (YYYY-MM-DD, MM/DD/YYYY or DD/MM/YYYY) and one price or return column, one row per trading day.</p></div>`; }
+function showImportError(msg) { $('import-out').innerHTML = `<div class="sec error-card"><h3>Could not use that data</h3><p>${esc(msg)}</p><p class="note">Expected: a header row, a date column (YYYY-MM-DD, MM/DD/YYYY or DD/MM/YYYY) and one price or return column, one row per trading day.</p></div>`; }
 function handleText(text, name) {
   try { parsed = { ...parseSeriesCSV(text), name }; }
   catch (err) { showImportError(err.message); return; }
@@ -584,8 +665,8 @@ function handleText(text, name) {
   const vol = Math.sqrt((s2 / n) * 252);
   let w = 1; const wealth = p.returns.map((v) => (w *= 1 + v));
   $('import-out').innerHTML = `
-    <div class="card import-preview">
-      <div class="card-head"><h3>Looks good</h3><span class="tag good">${n.toLocaleString()} daily returns</span></div>
+    <div class="sec import-preview">
+      <div class="sec-head"><h3>Read ${n.toLocaleString()} daily returns. Check it looks right.</h3></div>
       <label class="field">Name<input id="imp-name" value="${esc(name)}" maxlength="80" /></label>
       <dl class="kv"><div><dt>Period</dt><dd>${fmtDate(p.dates[0])} – ${fmtDate(p.dates[n - 1])} (${p.years.toFixed(1)} years)</dd></div>
         <div><dt>Read from</dt><dd>"${esc(p.column)}" as ${p.kind === 'price' ? 'prices' : 'returns'}</dd></div>
@@ -594,7 +675,7 @@ function handleText(text, name) {
       <div id="imp-chart" class="chart"></div>
       <button class="btn" id="imp-go">Save and analyze</button>
     </div>`;
-  lineChart($('imp-chart'), p.dates, [{ name: name, ys: wealth, cls: 's-main' }], { logY: true, h: 200, yFmt: (v) => `$${v.toFixed(2)}`, label: 'Imported series, growth of $1', stride: Math.max(1, Math.floor(n / 1500)) });
+  lineChart($('imp-chart'), p.dates, [{ name: name, ys: wealth, cls: 's-main', glow: true }], { logY: true, h: 260, yFmt: (v) => `$${v.toFixed(2)}`, label: 'Imported series, growth of $1', stride: Math.max(1, Math.floor(n / 1500)) });
   $('imp-go').onclick = () => {
     const u = { id: uid(), name: $('imp-name').value.trim() || name, created: new Date().toISOString(), dates: p.dates, returns: p.returns.map((v) => +v.toFixed(7)), column: p.column, kind: p.kind };
     try { uploads.add(u); } catch (err) { showImportError(err.message); return; }
@@ -606,3 +687,4 @@ function handleText(text, name) {
 // ---------------- boot ----------------
 buildComposer();
 route();
+document.fonts?.ready.then(() => document.querySelectorAll('.fit, #plan-amt, #plan-h, #fc-amt').forEach((n) => fitWidth(n)));

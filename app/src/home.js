@@ -24,6 +24,7 @@ export async function renderHome(host) {
   <div class="s-tools">
     <h2>Now test the range you were given.</h2>
     <nav class="rows" aria-label="Tools">
+      <a href="#/plan"><b>Plan savings</b><span>Type an amount and when you need it. See what each mix did to that money since 1962, after inflation.</span></a>
       <a href="#/check"><b>Check a range</b><span>Type in what an adviser or calculator told you. See how often history broke it.</span></a>
       <a href="#/forecast"><b>Forecast</b><span>Pick any mix of US stocks, industries, Treasuries and cash. Get next month's range.</span></a>
       <a href="#/import"><b>Use your own fund</b><span>Drop in a price file. It is read in your browser and never uploaded.</span></a>

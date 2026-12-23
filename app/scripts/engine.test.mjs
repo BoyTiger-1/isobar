@@ -122,3 +122,57 @@ test('Uploaded series runs end to end on its own calendar', () => {
   assert.equal(a.calendar.evalStart, 2007);
   close(a.coverage.aci.all.coverage, 0.9, 0.03);
 });
+
+// ---- savings planner (src/engine/plan.js) ----
+import { horizonOutcomes, crisisReplay } from '../src/engine/plan.js';
+const days = (n) => Array.from({ length: n }, (_, i) => 20000101 + i);
+
+test('Planner: steady growth never loses and every start date sees the same result', () => {
+  const r = new Array(600).fill(0.0004);
+  const o = horizonOutcomes(r, days(600), 252);
+  assert.equal(o.n, 600 - 252);
+  assert.equal(o.pLoss, 0);
+  close(o.median, Math.pow(1.0004, 252) - 1, 1e-12);
+  close(o.q[0], o.q[100], 1e-12);
+  assert.equal(o.nonOverlap, 1);
+});
+
+test('Planner: holding return is compounded over exactly h days after the start close', () => {
+  const r = [0, 0.1, -0.5, 0.2, 0, 0, 0];
+  const o = horizonOutcomes(r, days(7), 2, [0, 1, 0, 0, 0, 0, 0]);
+  // start 0 -> days 1,2: 1.1*0.5-1; start 1 -> days 2,3: 0.5*1.2-1; start 2 -> 3,4: +20%; starts 3,4 -> 0
+  close(o.worst.R, 1.1 * 0.5 - 1, 1e-12);
+  assert.equal(o.worst.date, 20000101);
+  close(o.best.R, 0.2, 1e-12);
+  assert.equal(o.n, 5);
+  close(o.pLoss, 2 / 5, 1e-12);
+  assert.equal(o.recessionN, 1);
+  assert.equal(o.recessionPLoss, 1);
+});
+
+test('Crisis replay finds the low inside the window and the day money is back', () => {
+  // flat, then -20% in the window, then +5% a day until recovered
+  const r = [0, 0, -0.1, -0.1111111111, 0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05];
+  const d = days(r.length);
+  const [c] = crisisReplay(r, d, [{ id: 'x', name: 'X', from: d[2], to: d[4] }]);
+  close(c.trough, -0.2, 1e-9);
+  assert.equal(c.troughDate, d[3]);
+  assert.equal(c.recovered, true);
+  // 0.8 * 1.05^k >= 1 first at k = 5 (1.0210)
+  assert.equal(c.recoverDate, d[9]);
+  assert.equal(c.daysToRecover, 9 - 1);
+  const [never] = crisisReplay(new Array(10).fill(0.001), d.slice(0, 10), [{ id: 'y', name: 'Y', from: d[2], to: d[5] }]);
+  assert.equal(never.neverDown, true);
+  assert.equal(never.daysToRecover, never.daysToTrough);
+});
+
+test('After inflation: CPI is exact at mid-month, and real return strips inflation', async () => {
+  const { dailyCpi, realReturns } = await import('../src/engine/plan.js');
+  const cpi = { start: '2000-01', values: [100, 101, 102.01] };
+  const lv = dailyCpi([20000103, 20000115, 20000215, 20000301, 20000315, 20000420], cpi);
+  close(lv[0], 100, 1e-12); close(lv[1], 100, 1e-12); close(lv[2], 101, 1e-12); close(lv[4], 102.01, 1e-12); close(lv[5], 102.01, 1e-12);
+  assert.ok(lv[3] > 101 && lv[3] < 102.01);
+  // a nominal return equal to inflation is zero after inflation
+  const rr = realReturns([0, 0.01, 0.01], [100, 101, 102.01]);
+  close(rr[1], 0, 1e-12); close(rr[2], 0, 1e-12);
+});
