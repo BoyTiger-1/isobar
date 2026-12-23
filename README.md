@@ -126,6 +126,5 @@ reproduce.sh         rebuild everything
 - U.S. Bureau of Labor Statistics public API: CPI-U all items, seasonally adjusted (CUSR0000SA0, the series FRED calls CPIAUCSL), for the planner's after-inflation view.
 - Methods: Corsi (2009); Bollerslev (1986); RiskMetrics (1996); Vovk, Gammerman & Shafer conformal prediction; Gibbs & Candès (2021); Patton (2011); Diebold & Mariano (1995); Holm (1979); Kupiec (1995); Christoffersen (1998); Gneiting & Raftery (2007); Politis & Romano (1994); Bailey & López de Prado (2012, 2014); Moreira & Muir (2017).
 - Libraries: scikit-learn, NumPy, pandas, SciPy, Vite, three.js (MIT), Fontsource (Schibsted Grotesk, SIL OFL).
-- Built with help from Claude Code (Anthropic) as a coding assistant.
 
 License: MIT for the code. Data remains subject to its providers' terms.

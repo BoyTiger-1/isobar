@@ -102,6 +102,4 @@ javascript, vite, three.js, web-workers, svg, python, scikit-learn, numpy, panda
 
 **Not financial advice.** Isobar is an educational tool. It does not forecast direction, recommend trades, or promise returns.
 
-**Use of AI tools.** I used Claude Code (Anthropic) as a coding assistant while building the app, the statistics engine and the research scripts, and for editing the write-up. The data, results and every number in this write-up come from the code in the repository and can be regenerated with `./reproduce.sh`.
-
 **Attribution.** Data: Kenneth R. French Data Library; FRED, Federal Reserve Bank of St. Louis. Libraries: scikit-learn, NumPy, pandas, SciPy, Vite, three.js (MIT), Fontsource (Schibsted Grotesk, SIL OFL). Methods are cited in the README and on the app's Method & limits page.
